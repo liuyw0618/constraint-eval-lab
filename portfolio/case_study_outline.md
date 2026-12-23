@@ -82,13 +82,13 @@ The mock run needs no API key. It evaluates nine scripted runs over three tasks:
 | Three validated tasks and all five metric groups | Live model calls |
 | Scripted passing and failing fixtures | Role-separated negotiation with private prompts |
 | Automated tests, including a repository compliance gate | Measured model results: `[TBD]` |
-| Report export in four formats | Parser support for thousands separators and "from X to Y" phrasing |
+| Report export in four formats | Parser support for "moved from X to Y" phrasing |
 
 ## Interview Talking Points
 
 - **Match the judge to the question.** Use exact checks where a correct answer exists, and model-based judges for subjective quality with measured agreement.
 - **Do not average away a hard failure.** An allocation can pass 8 of 9 checks and still be unusable, so full compliance is the gate.
-- **Test the evaluator.** Probing the explanation parser showed that it reads "1,200" as 1. Metrics need validation as much as models do.
+- **Test the evaluator.** Probing the first explanation parser showed that it read "1,200" as 1, which led to a hardened version with regression tests. Metrics need validation as much as models do.
 - **State what the evidence supports.** The checker shows that a floor was broken. It cannot show why without evidence from the transcript.
 
 ## Outcome
