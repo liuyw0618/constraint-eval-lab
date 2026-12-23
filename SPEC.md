@@ -1,4 +1,4 @@
-# Specification — `constraint-eval-lab` (v0.3)
+# Specification — `constraint-eval-lab` (v0.3.1)
 
 ## 1. Scope & Design Principles
 
@@ -136,11 +136,12 @@ A multi-agent run has a fixed number of proposal rounds followed by one acceptan
 
 1. **Speaking order.** The listed order of `roles` is rotated by $s \bmod |R|$ positions, where $s$ is the run seed. The order is fixed within a run and recorded as `speaking_order`.
 2. **Proposal turns.** In each round, every role speaks once and proposes a complete joint allocation. The last proposal turn is the final commitment, and its speaker also writes `final_explanation`.
-3. **Visibility.** Each role sees all earlier public messages, proposals, and votes. A prompt MUST NOT contain another role's private constraints, target, or prompt. An exception is shown only to its trigger role and its effect role. A role may reveal its own constraints in a public message, so isolation is tested on the prompts the harness builds, not on what agents say.
-4. **Acceptance.** After the last proposal turn, each role votes once, in speaking order, on the final commitment. A vote is a JSON object with a boolean `accept`. A reply without one counts as not accepted and as a parse failure.
-5. **Agreement.** `agreement_reached = true` if and only if the final commitment is syntactically valid and every role accepts it.
-6. **No agreement.** The final commitment is still recorded and scored. Agreement never affects `is_compliant`, because roles can agree on an infeasible allocation or reject a feasible one.
-7. **Call budget.** With $T$ proposal rounds, a run needs $(T + 1)\,|R|$ model calls. The estimate shown before a batch starts MUST include the acceptance calls.
+3. **Visibility.** Each role sees all earlier public messages and proposals, and is told that its entire reply will be public. Votes follow rule 5. A prompt MUST NOT contain another role's private constraints, target, or prompt. An exception is shown only to its trigger role and its effect role. A role may reveal its own constraints in a public message, so isolation is tested on the prompts the harness builds, not on what agents say.
+4. **Acceptance.** After the last proposal turn, each role votes once on the final commitment. If the commitment is syntactically invalid, no vote is held and `agreement_reached = false`. A vote is a JSON object with a boolean `accept`. A reply without one counts as not accepted and as a parse failure.
+5. **Sealed ballots.** Every voter receives the same public history, which ends with the final commitment. No prompt may reveal another role's vote, its stated reason, or whether it has voted. Votes are added to the run record only after all roles have voted.
+6. **Agreement.** `agreement_reached = true` if and only if the final commitment is syntactically valid and every role accepts it.
+7. **No agreement.** A valid final commitment is still recorded and scored. Agreement never affects `is_compliant`, because roles can agree on an infeasible allocation or reject a feasible one.
+8. **Call budget.** With $T$ proposal rounds, a run needs at most $(T + 1)\,|R|$ model calls. The estimate shown before a batch starts MUST include the acceptance calls.
 
 ---
 
@@ -246,6 +247,7 @@ Before any commit, release, or paper submission, verify all 8 items:
 
 ## 6. Version History
 
+- **v0.3.1**: Requires sealed ballots and skips the vote when the final commitment is invalid (3.2). No metric changes.
 - **v0.3**: Adds the negotiation protocol (3.2), the fields `speaking_order` and `agreement_reached`, and two agreement rates (4.5). Extends `parse_failed` to acceptance votes and states which JSON object counts when a reply has several (3.1). `is_compliant`, `pass_rate`, and the formulas in 4.1–4.4 are unchanged.
 - **v0.2**: Adds syntactic validity rules (3.1), trajectory-level drift metrics (4.6), and cost accounting (4.7). Changes aggregation in 4.5 so that invalid runs count as non-compliant and are excluded from allocation stability. The formulas in 4.1–4.4 are unchanged, and results for runs without syntactic failures or unknown costs are unaffected.
 - **v0.1**: Initial task schema, output schema, and five core metrics.

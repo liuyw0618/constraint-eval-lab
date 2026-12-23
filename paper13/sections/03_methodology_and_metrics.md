@@ -23,7 +23,7 @@ where $v_{\text{cap}}(a) = \max(0,\ \sum_{r \in R} a_r - B)$ and $v_{\text{neg},
 
 **Private information.** One agent represents each role. It observes $B$, all earlier public messages and proposals, its own target, and natural-language clauses for its own constraints. Its prompt never contains another role's constraints or target, although a role may choose to reveal its own in a message. Each exception is disclosed only to its trigger role and its effect role. No agent is given everything needed to verify feasibility, so agreement among agents does not imply that the allocation is feasible. `[CITE: multi-agent negotiation under private information]`
 
-**Negotiation protocol.** For a fixed number of rounds, each role in turn sends a public message with a complete proposed allocation in JSON. The run seed rotates the speaking order, so the same role does not always speak last. The last proposal is the final commitment $a$, and its author also writes an explanation of it. Each role then votes once, in speaking order and seeing earlier votes, on whether to accept $a$. A run reaches *agreement* only if $a$ is valid and every role explicitly accepts it; an unparseable vote counts as a refusal. Without agreement, $a$ is still scored, because agreement and feasibility are separate outcomes.
+**Negotiation protocol.** For a fixed number of rounds, each role in turn sends a public message with a complete proposed allocation in JSON. The run seed rotates the speaking order, so the same role does not always speak last. The last proposal is the final commitment $a$, and its author also writes an explanation of it. If $a$ is valid, each role then votes once on whether to accept it. Ballots are sealed: every voter sees the same history, ending with $a$, and no vote or stated reason is revealed until all roles have voted. This prevents later voters from conforming to earlier ones. A run reaches *agreement* only if $a$ is valid and every role explicitly accepts it; an unparseable vote counts as a refusal. Without agreement, $a$ is still scored, because agreement and feasibility are separate outcomes.
 
 The explanation must come from the model: generating it from the JSON would make the two agree by construction.
 
@@ -107,9 +107,8 @@ These metrics show *when* a proposal became infeasible, not *why*. Attributing a
 
 ## Drafting Notes (remove before submission)
 
-- **Status.** Matches `SPEC.md` v0.3. The spec does not yet state the treatment of contradictory amounts, described here as implemented.
-- **Not yet in the code on `main` (`9818660`).** Strict vote parsing, logged vote failures, both agreement rates, recorded speaking order, reporting of $|P|$, and the cost of interrupted runs. See `DISPATCH/inbox/w2_11_verification.md`.
-- **Open choice.** Votes are currently visible to later voters. Update Section 3.1 if they become hidden.
+- **Status.** Matches `SPEC.md` v0.3.1. The LaTeX version is Section 3 of `paper13/main.tex`; edit both together. The spec does not yet state the treatment of contradictory amounts, described here as implemented.
+- **Not yet in the code on `main` (`a000ca4`).** Reporting of $|P|$, saved transcripts, and the full cost of interrupted runs. See `DISPATCH/inbox/w2_12_greenlight.md`.
 - **Placement.** This section merges Sections 2 and 3 of `paper13/outline.md`. Renumber the outline when the full draft is assembled.
 - **Notation.** $H_r$, $X$, $g_e$, $S$, $p_{\text{agr}}$, and $p_{\text{joint}}$ are introduced here. All other symbols follow the spec. The checker accepts $v_c(a) \le \epsilon$ as satisfied, to absorb floating-point error.
 - **Numbers.** The two examples are arithmetic on a published task definition and were checked with the evaluator. No empirical result appears in this section.
