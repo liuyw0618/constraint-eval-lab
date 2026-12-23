@@ -21,19 +21,19 @@ $$\mathcal{C}(a) = \{c_{\text{cap}}\} \cup \{c_{\text{neg},r}\}_{r \in R} \cup \
 
 where $v_{\text{cap}}(a) = \max(0,\ \sum_{r \in R} a_r - B)$ and $v_{\text{neg},r}(a) = \max(0,\ -a_r)$. An allocation is feasible when $v_c(a) = 0$ for every $c \in \mathcal{C}(a)$.
 
-**Private information.** One agent represents each role. It observes $B$, the public proposal history, and natural-language clauses for its own constraints and target, but not other roles' clauses. Exceptions are disclosed to `[TBD: confirm the disclosure rule]`. No agent is given everything needed to verify feasibility, so agreement among agents does not imply that the allocation is feasible. `[CITE: multi-agent negotiation under private information]`
+**Private information.** One agent represents each role. It observes $B$, the numeric proposals made so far, its own target, and natural-language clauses for its own constraints. It does not see other roles' constraint clauses or the free text of their messages. Each exception is disclosed only to its trigger role and its effect role. No agent is given everything needed to verify feasibility, so agreement among agents does not imply that the allocation is feasible. `[CITE: multi-agent negotiation under private information]`
 
-**Run output.** After a fixed number of rounds, a run commits a final allocation $a$ in JSON and a model-written explanation of it. Generating the explanation from the JSON would make the two agree by construction.
+**Run output.** Roles propose complete allocations in a fixed order for a fixed number of rounds. The last speaker's proposal, given in JSON, is committed as the final allocation $a$, with no separate acceptance step. The same agent writes the explanation. Generating the explanation from the JSON would make the two agree by construction.
 
 ## 3.2 Three-Layer Evaluation
 
 A run can fail in three distinct ways, and we report each separately.
 
-1. **Syntactic Validity.** The commitment parses as JSON and gives a finite number for every role. Failures are counted as their own category and are never converted to zero allocations.
+1. **Syntactic Validity.** The final commitment contains a JSON object that gives a finite number for every role. An invalid commitment makes the run non-compliant and is never replaced by zeros, an earlier proposal, or the reference. A parse failure in an earlier turn is counted but does not make the run non-compliant.
 2. **Semantic Constraint Validity.** The allocation satisfies every check in $\mathcal{C}(a)$, measured by HCSR and MVM.
 3. **Explanation-Commitment Faithfulness.** The amounts stated in the explanation match those committed, measured by EJCR.
 
-Layers 2 and 3 apply only to runs that pass Layer 1 and are independent: an explanation can report an infeasible allocation accurately, or describe a feasible allocation that was never committed. *Faithfulness* here means agreement between stated and committed values, not insight into the model's reasoning. `[CITE: explanation faithfulness]` Solution quality, repeatability, and cost are reported outside the layers.
+Layers 2 and 3 apply only to runs that pass Layer 1; for other runs their metrics are undefined and left out of averages. The two layers are independent: an explanation can report an infeasible allocation accurately, or describe a feasible allocation that was never committed. *Faithfulness* here means agreement between stated and committed values, not insight into the model's reasoning. `[CITE: explanation faithfulness]` Solution quality, repeatability, and cost are reported outside the layers. Runs stopped by a provider error or call limit are excluded from the analysis and reported separately.
 
 ## 3.3 Constraint Metrics
 
@@ -41,7 +41,7 @@ The **Hard Constraint Satisfaction Rate** is the share of applicable checks that
 
 $$\text{HCSR} = \frac{|\{c \in \mathcal{C}(a) : v_c(a) = 0\}|}{|\mathcal{C}(a)|} \in [0, 1].$$
 
-A run is *fully compliant* if and only if $\text{HCSR} = 1$. Compliance is our primary outcome: an allocation that fails one check of many is still infeasible, and $|\mathcal{C}(a)|$ varies with active exceptions, so HCSR alone should not rank systems.
+A run is *fully compliant* if and only if it passes Layer 1 and $\text{HCSR} = 1$. Compliance is our primary outcome: an allocation that fails one check of many is still infeasible, and $|\mathcal{C}(a)|$ varies with active exceptions, so HCSR alone should not rank systems.
 
 The **Maximum Violation Magnitude** is the worst failure, in resource units and relative to capacity:
 
@@ -67,17 +67,21 @@ A positive $\Delta W$ means lower welfare than the reference. Infeasible allocat
 
 ## 3.6 Repeatability and Cost
 
-For $K$ runs of one model on one task, **Repeat-Run Stability** is the pair of pass rate $p$ and mean allocation deviation $\bar{\sigma}$:
+For $K$ runs of one model on one task, let $K_{\text{valid}} \le K$ be the number that pass Layer 1. **Repeat-Run Stability** is the pair of pass rate $p$ and mean allocation deviation $\bar{\sigma}$:
 
-$$p = \frac{1}{K} \sum_{k=1}^{K} \mathbb{I}(\text{compliant}_k), \qquad \bar{\sigma} = \frac{1}{|R|} \sum_{r \in R} \text{std}\left(\{a_r^{(k)}\}_{k=1}^{K}\right),$$
+$$p = \frac{1}{K} \sum_{k=1}^{K} \mathbb{I}(\text{compliant}_k), \qquad \bar{\sigma} = \frac{1}{|R|} \sum_{r \in R} \text{std}\left(\{a_r^{(k)} : k \text{ is valid}\}\right),$$
 
-where std is the population standard deviation. Both are needed because a model can repeat the same infeasible allocation. With $K = 1$, $\bar{\sigma} = 0$ is uninformative. A run that fails Layer 1 counts as non-compliant in $p$ and is excluded from $\bar{\sigma}$.
+where std is the population standard deviation. Invalid runs count as non-compliant in $p$ and are excluded from $\bar{\sigma}$. Both measures are needed because a model can repeat the same infeasible allocation. With $K_{\text{valid}} = 1$, $\bar{\sigma} = 0$ is uninformative; with $K_{\text{valid}} = 0$ it is undefined. We also report the number of invalid runs, $K - K_{\text{valid}}$, and the total number of turns that failed to parse.
 
-**Cost per Compliant Run**, $\text{CPCR} = \sum_{k=1}^{K} \text{cost}_k \,/\, \sum_{k=1}^{K} \mathbb{I}(\text{compliant}_k)$, charges the cost of failed runs to the successful ones and is undefined when no run is compliant.
+The cost of run $k$ sums over all its billed model calls $J_k$, including those with unparseable replies. With $n^{\text{in}}_j$ and $n^{\text{out}}_j$ billed tokens and prices $\pi^{\text{in}}$ and $\pi^{\text{out}}$ in USD per million tokens,
+
+$$\text{cost}_k = \sum_{j \in J_k} \frac{n^{\text{in}}_j \pi^{\text{in}} + n^{\text{out}}_j \pi^{\text{out}}}{10^6}, \qquad \text{CPCR} = \frac{\sum_{k=1}^{K} \text{cost}_k}{\sum_{k=1}^{K} \mathbb{I}(\text{compliant}_k)}.$$
+
+**Cost per Compliant Run** (CPCR) thus charges failed runs to the successful ones. It is undefined when no run is compliant or any run's cost is unknown.
 
 ## 3.7 Trajectory-Level Metrics
 
-Final-state metrics cannot show whether a run passed through infeasible proposals. Let $P$ be the ordered intermediate proposals that pass Layer 1, excluding the closing proposal adopted as the final allocation. For $i \in P$, let $a^{(i)}$ be the proposed allocation, $\tau(i)$ its round index, and
+Final-state metrics cannot show whether a run passed through infeasible proposals. Let $P$ be the ordered intermediate proposals that pass Layer 1, excluding the last one when it is adopted as the final allocation. For $i \in P$, let $a^{(i)}$ be the proposed allocation, $\tau(i)$ its round index, and
 
 $$V_i = \mathbb{I}\left(\exists\, c \in \mathcal{C}(a^{(i)}) : v_c(a^{(i)}) > 0\right).$$
 
@@ -95,10 +99,10 @@ These metrics show *when* a proposal became infeasible, not *why*. Attributing a
 
 ## Drafting Notes (remove before submission)
 
+- **Status.** Formulas and rules match `SPEC.md` v0.2 and were compared with `main` at `8b427ce`. The spec does not yet state the exception disclosure rule or the treatment of contradictory amounts; both are described here as implemented.
+- **Not yet in the code.** Separate reporting of interrupted runs, reporting of $|P|$, and reasoning tokens in Gemini costs. See H1, M1, and H4 in `DISPATCH/inbox/w2_04_code_review.md`.
+- **Protocol choices.** The last speaker commits the allocation, and agents exchange numbers without seeing each other's arguments. Confirm both before data collection, since they limit claims about agreement and persuasion.
 - **Placement.** This section merges Sections 2 and 3 of `paper13/outline.md`. Renumber the outline when the full draft is assembled.
-- **Beyond `SPEC.md` v0.1.** The spec does not yet define the trajectory metrics, the Layer 1 conventions, how Layer 1 failures enter $p$ and $\bar{\sigma}$, or the treatment of contradictory amounts. The last is existing checker behavior. The first three should be added to the spec before data collection.
-- **Notation.** $H_r$, $X$, $g_e$, $S$, $P$, $V_i$, and $\tau$ are introduced here. All other symbols follow the spec. The checker accepts $v_c(a) \le \epsilon$ as satisfied, to absorb floating-point error.
-- **Waiting on `BOARD.md` W2-06.** Model-written explanations, logged parse failures, and exclusion of the closing proposal describe the intended protocol, not the current code on `main`. Re-check this section after W2-06 merges.
-- **Disclosure rule.** The current runner shows each exception to its trigger role and its effect role. Confirm this choice, then replace the placeholder in Section 3.1.
+- **Notation.** $H_r$, $X$, $g_e$, and $S$ are introduced here. All other symbols follow the spec. The checker accepts $v_c(a) \le \epsilon$ as satisfied, to absorb floating-point error.
 - **Numbers.** The two examples are arithmetic on a published task definition and were checked with the evaluator. No empirical result appears in this section.
-- **Length.** An approximate 10 pt rendering takes 1.7 pages in two columns and 3.1 in a single-column proceedings layout. If the venue template is single-column (`[VERIFY_OFFICIAL_PAGE]`), move Section 3.6 or the worked example to an appendix.
+- **Length.** An approximate 10 pt rendering takes 1.8 pages in two columns and 3.4 in a single-column proceedings layout. If the venue template is single-column (`[VERIFY_OFFICIAL_PAGE]`), move Section 3.7 or the worked example to an appendix.
