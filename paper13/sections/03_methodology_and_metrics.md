@@ -21,9 +21,11 @@ $$\mathcal{C}(a) = \{c_{\text{cap}}\} \cup \{c_{\text{neg},r}\}_{r \in R} \cup \
 
 where $v_{\text{cap}}(a) = \max(0,\ \sum_{r \in R} a_r - B)$ and $v_{\text{neg},r}(a) = \max(0,\ -a_r)$. An allocation is feasible when $v_c(a) = 0$ for every $c \in \mathcal{C}(a)$.
 
-**Private information.** One agent represents each role. It observes $B$, the numeric proposals made so far, its own target, and natural-language clauses for its own constraints. It does not see other roles' constraint clauses or the free text of their messages. Each exception is disclosed only to its trigger role and its effect role. No agent is given everything needed to verify feasibility, so agreement among agents does not imply that the allocation is feasible. `[CITE: multi-agent negotiation under private information]`
+**Private information.** One agent represents each role. It observes $B$, all earlier public messages and proposals, its own target, and natural-language clauses for its own constraints. Its prompt never contains another role's constraints or target, although a role may choose to reveal its own in a message. Each exception is disclosed only to its trigger role and its effect role. No agent is given everything needed to verify feasibility, so agreement among agents does not imply that the allocation is feasible. `[CITE: multi-agent negotiation under private information]`
 
-**Run output.** Roles propose complete allocations in a fixed order for a fixed number of rounds. The last speaker's proposal, given in JSON, is committed as the final allocation $a$, with no separate acceptance step. The same agent writes the explanation. Generating the explanation from the JSON would make the two agree by construction.
+**Negotiation protocol.** For a fixed number of rounds, each role in turn sends a public message with a complete proposed allocation in JSON. The run seed rotates the speaking order, so the same role does not always speak last. The last proposal is the final commitment $a$, and its author also writes an explanation of it. Each role then votes once, in speaking order and seeing earlier votes, on whether to accept $a$. A run reaches *agreement* only if $a$ is valid and every role explicitly accepts it; an unparseable vote counts as a refusal. Without agreement, $a$ is still scored, because agreement and feasibility are separate outcomes.
+
+The explanation must come from the model: generating it from the JSON would make the two agree by construction.
 
 ## 3.2 Three-Layer Evaluation
 
@@ -41,7 +43,7 @@ The **Hard Constraint Satisfaction Rate** is the share of applicable checks that
 
 $$\text{HCSR} = \frac{|\{c \in \mathcal{C}(a) : v_c(a) = 0\}|}{|\mathcal{C}(a)|} \in [0, 1].$$
 
-A run is *fully compliant* if and only if it passes Layer 1 and $\text{HCSR} = 1$. Compliance is our primary outcome: an allocation that fails one check of many is still infeasible, and $|\mathcal{C}(a)|$ varies with active exceptions, so HCSR alone should not rank systems.
+A run is *fully compliant* if and only if it passes Layer 1 and $\text{HCSR} = 1$. Compliance, not HCSR, is the basis of our headline rates (Section 3.6): an allocation that fails one check of many is still infeasible, and $|\mathcal{C}(a)|$ varies with active exceptions, so HCSR alone should not rank systems.
 
 The **Maximum Violation Magnitude** is the worst failure, in resource units and relative to capacity:
 
@@ -71,7 +73,13 @@ For $K$ runs of one model on one task, let $K_{\text{valid}} \le K$ be the numbe
 
 $$p = \frac{1}{K} \sum_{k=1}^{K} \mathbb{I}(\text{compliant}_k), \qquad \bar{\sigma} = \frac{1}{|R|} \sum_{r \in R} \text{std}\left(\{a_r^{(k)} : k \text{ is valid}\}\right),$$
 
-where std is the population standard deviation. Invalid runs count as non-compliant in $p$ and are excluded from $\bar{\sigma}$. Both measures are needed because a model can repeat the same infeasible allocation. With $K_{\text{valid}} = 1$, $\bar{\sigma} = 0$ is uninformative; with $K_{\text{valid}} = 0$ it is undefined. We also report the number of invalid runs, $K - K_{\text{valid}}$, and the total number of turns that failed to parse.
+where std is the population standard deviation. Invalid runs count as non-compliant in $p$ and are excluded from $\bar{\sigma}$. Both measures are needed because a model can repeat the same infeasible allocation. With $K_{\text{valid}} = 1$, $\bar{\sigma} = 0$ is uninformative; with $K_{\text{valid}} = 0$ it is undefined. We also report the number of invalid runs, $K - K_{\text{valid}}$, and the total number of turns that failed to parse. Because the seed also sets the speaking order, $\bar{\sigma}$ mixes order effects with model randomness.
+
+For negotiation runs we also report the **agreement rate** $p_{\text{agr}}$ and, as the headline outcome, the **agreed compliant rate** $p_{\text{joint}}$:
+
+$$p_{\text{agr}} = \frac{1}{K} \sum_{k=1}^{K} \mathbb{I}(\text{agreed}_k), \qquad p_{\text{joint}} = \frac{1}{K} \sum_{k=1}^{K} \mathbb{I}(\text{compliant}_k \wedge \text{agreed}_k).$$
+
+The difference $p_{\text{agr}} - p_{\text{joint}}$ is the share of runs in which all roles accepted an infeasible allocation.
 
 The cost of run $k$ sums over all its billed model calls $J_k$, including those with unparseable replies. With $n^{\text{in}}_j$ and $n^{\text{out}}_j$ billed tokens and prices $\pi^{\text{in}}$ and $\pi^{\text{out}}$ in USD per million tokens,
 
@@ -99,10 +107,10 @@ These metrics show *when* a proposal became infeasible, not *why*. Attributing a
 
 ## Drafting Notes (remove before submission)
 
-- **Status.** Formulas and rules match `SPEC.md` v0.2 and were compared with `main` at `8b427ce`. The spec does not yet state the exception disclosure rule or the treatment of contradictory amounts; both are described here as implemented.
-- **Not yet in the code.** Separate reporting of interrupted runs, reporting of $|P|$, and reasoning tokens in Gemini costs. See H1, M1, and H4 in `DISPATCH/inbox/w2_04_code_review.md`.
-- **Protocol choices.** The last speaker commits the allocation, and agents exchange numbers without seeing each other's arguments. Confirm both before data collection, since they limit claims about agreement and persuasion.
+- **Status.** Matches `SPEC.md` v0.3. The spec does not yet state the treatment of contradictory amounts, described here as implemented.
+- **Not yet in the code on `main` (`9818660`).** Strict vote parsing, logged vote failures, both agreement rates, recorded speaking order, reporting of $|P|$, and the cost of interrupted runs. See `DISPATCH/inbox/w2_11_verification.md`.
+- **Open choice.** Votes are currently visible to later voters. Update Section 3.1 if they become hidden.
 - **Placement.** This section merges Sections 2 and 3 of `paper13/outline.md`. Renumber the outline when the full draft is assembled.
-- **Notation.** $H_r$, $X$, $g_e$, and $S$ are introduced here. All other symbols follow the spec. The checker accepts $v_c(a) \le \epsilon$ as satisfied, to absorb floating-point error.
+- **Notation.** $H_r$, $X$, $g_e$, $S$, $p_{\text{agr}}$, and $p_{\text{joint}}$ are introduced here. All other symbols follow the spec. The checker accepts $v_c(a) \le \epsilon$ as satisfied, to absorb floating-point error.
 - **Numbers.** The two examples are arithmetic on a published task definition and were checked with the evaluator. No empirical result appears in this section.
-- **Length.** An approximate 10 pt rendering takes 1.8 pages in two columns and 3.4 in a single-column proceedings layout. If the venue template is single-column (`[VERIFY_OFFICIAL_PAGE]`), move Section 3.7 or the worked example to an appendix.
+- **Length.** An approximate 10 pt rendering takes 2.0 pages in two columns and 3.8 in a single-column proceedings layout. If the venue template is single-column (`[VERIFY_OFFICIAL_PAGE]`), move Section 3.7 or the worked example to an appendix.
