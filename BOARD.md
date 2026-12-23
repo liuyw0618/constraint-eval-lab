@@ -28,17 +28,19 @@ Single civilian Python codebase driving four parallel tracks:
 | W2-01 | Track 1 | Handle revision phrasing (`"moved from 50 to 42 kUSD"`) + compliant-only welfare gap reporting | `Grok` | Merged via `feat/grok-wave2-runner` (`4c6808b`); unit tests green |
 | W2-02 | Track 1 | Multi-turn private-constraint negotiation runner + trajectory drift metrics + live BYOK HTTP dispatch (`--dry-run` / `--max-calls`) | `Grok` | Merged via `feat/grok-wave2-runner` (`4c6808b`); `87 passed` |
 | W2-05a | Track 1/3 | Self-contained static HTML evaluation report generator (`checker/html_reporter.py`) | `Grok` | Merged via `feat/grok-static-html` (`607f072`); `92 passed`; zero external CDN links |
+| W2-06 | Track 1 | Fix negotiation runner issues found in review (model-authored explanation, explicit `parse_failed`, intermediate-violation alignment, live token cost) | `Grok` | Merged via `feat/grok-w2-06-fixes` (`163dc62`); `103 passed` |
+| W2-04a | Track 3/5 | Draft `paper13/sections/03_methodology_and_metrics.md` + HTML demo walkthrough in `portfolio/case_study_outline.md` | `Claude` | Merged via PR #3 (`docs/claude-paper13-method`) |
 
 ## Doing
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
-| W2-06 | Track 1 | Fix negotiation runner issues found in review: (1) model must author `final_explanation` so EJCR is meaningful, (2) record unparseable replies as syntactic failures instead of silently reusing the previous proposal, (3) align intermediate-violation definition with `paper13/outline.md` (exclude final proposal), (4) record real token cost in live mode | `Grok` | Unit tests cover each fix; `pytest` green |
-| W2-04 | Track 5 | Deep code review of Wave 2 runner (after W2-06 merges) + draft `paper13/` Methodology & Metrics sections | `Claude` | Branch PR passes `pytest`; symbols match `SPEC.md` |
+| W2-04b | Track 5 | Draft `SPEC.md` v0.2 additions (trajectory metrics & syntactic-failure rules) + full one-pass code review of merged `W2-06` | `Claude` | Branch PR passes `pytest`; `SPEC.md`, `paper13/`, and code 100% aligned |
 
 ## Todo (Wave 2 Queue — Quota-Balanced: Grok + Claude Primary)
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
+| W2-08 | Track 1/3 | Label scripted mock vs. live runs on static HTML report & display failed constraint IDs per failed row | `Grok` | Updated `checker/html_reporter.py` + `pytest` green |
 | W2-07 | Track 4/5 | Save full transcripts and model versions for the 4-model pilot before publishing the teardown post or citing the pilot | `Human` | Transcripts stored in `local_zh/`, versions logged in `content/manual_4model_test_sheet.md` |
 | W2-03 | Track 5 | Verify primary PDFs for `lit_scan_wave1.md` & integrate verified citations into `paper13/` | `Human` / `Claude` | Remove `[VERIFY_SOURCE]` only after primary-source confirmation |
