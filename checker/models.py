@@ -1,4 +1,4 @@
-"""Pydantic data contracts matching SPEC.md v0.2."""
+"""Pydantic data contracts matching SPEC.md v0.3."""
 
 from __future__ import annotations
 
@@ -81,6 +81,7 @@ class NegotiationRunOutput(BaseModel):
     api_calls: int = Field(default=0, ge=0)
     estimated_cost_usd: float | None = Field(default=0.0, ge=0.0)
     parse_failure_count: int = Field(default=0, ge=0)
+    speaking_order: list[str] | None = None
     agreement_reached: bool | None = None
 
 
@@ -123,6 +124,7 @@ class EvaluationResult(BaseModel):
     intermediate_violation_count: int = 0
     recovered_by_final: bool = False
     parse_failure_count: int = 0
+    speaking_order: list[str] | None = None
     agreement_reached: bool | None = None
     api_calls: int
     estimated_cost_usd: float | None
@@ -145,3 +147,5 @@ class BatchSummary(BaseModel):
     invalid_run_count: int = 0
     parse_failure_count: int = 0
     total_parse_failures: int = 0
+    agreement_rate: float | None = None
+    agreed_compliant_rate: float | None = None

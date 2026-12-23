@@ -10,10 +10,12 @@ from __future__ import annotations
 import json
 import math
 import os
+import socket
 import urllib.error
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from http.client import HTTPException, IncompleteRead
 from typing import Any
 
 from checker.models import NegotiationRound, NegotiationRunOutput, TaskSpec
@@ -37,6 +39,10 @@ class BudgetLimitExceededError(RuntimeError):
 
 class MissingAPIKeyError(RuntimeError):
     """Raised when live dispatch is requested without an environment API key."""
+
+
+class ProviderTransportError(RuntimeError):
+    """Raised when a live provider call fails at the transport or response layer."""
 
 
 @dataclass(frozen=True)
@@ -64,12 +70,25 @@ def default_http_transport(
     )
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
-            body = response.read().decode("utf-8")
-    except urllib.error.URLError as exc:
-        raise RuntimeError(f"Provider HTTP request failed: {exc}") from exc
-    parsed = json.loads(body)
+            raw = response.read()
+        body = raw.decode("utf-8")
+    except (
+        urllib.error.URLError,
+        TimeoutError,
+        socket.timeout,
+        ConnectionError,
+        HTTPException,
+        IncompleteRead,
+        OSError,
+        UnicodeDecodeError,
+    ) as exc:
+        raise ProviderTransportError(f"Provider HTTP request failed: {exc}") from exc
+    try:
+        parsed = json.loads(body)
+    except json.JSONDecodeError as exc:
+        raise ProviderTransportError("Provider HTTP response was not valid JSON.") from exc
     if not isinstance(parsed, dict):
-        raise RuntimeError("Provider HTTP response was not a JSON object.")
+        raise ProviderTransportError("Provider HTTP response was not a JSON object.")
     return parsed
 
 
@@ -175,6 +194,7 @@ def _iter_balanced_objects(text: str) -> list[dict[str, Any]]:
         depth = 0
         in_string = False
         escape = False
+        decoded = False
         end = index
         while end < length:
             char = text[end]
@@ -199,8 +219,12 @@ def _iter_balanced_objects(text: str) -> list[dict[str, Any]]:
                         break
                     if isinstance(parsed, dict):
                         objects.append(parsed)
+                        index = end + 1
+                        decoded = True
                     break
             end += 1
+        if decoded:
+            continue
         index += 1
     return objects
 
@@ -265,7 +289,7 @@ def parse_complete_allocation(task: TaskSpec, payload: dict[str, Any]) -> dict[s
             return None
         try:
             value = float(source[role.role_id])
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return None
         if not math.isfinite(value):
             return None
@@ -345,6 +369,27 @@ class BYOKLLMAdapter:
     config: BYOKAdapterConfig
     transport: HttpTransport = default_http_transport
     calls_used: int = field(default=0, init=False)
+    spent_cost_usd: float | None = field(default=0.0, init=False)
+
+    def usage_snapshot(self) -> tuple[int, float | None]:
+        """Return calls used and known spend so far."""
+        return self.calls_used, self.spent_cost_usd
+
+    def usage_since(self, snapshot: tuple[int, float | None]) -> tuple[int, float | None]:
+        """Return calls and cost consumed after a snapshot."""
+        start_calls, start_cost = snapshot
+        calls = self.calls_used - start_calls
+        if start_cost is None or self.spent_cost_usd is None:
+            return calls, None
+        return calls, round(self.spent_cost_usd - start_cost, 8)
+
+    def _record_completion_cost(self, completion: CompletionResult) -> None:
+        if self.config.dry_run:
+            return
+        if completion.estimated_cost_usd is None or self.spent_cost_usd is None:
+            self.spent_cost_usd = None
+            return
+        self.spent_cost_usd = round(self.spent_cost_usd + completion.estimated_cost_usd, 8)
 
     def resolve_api_key(self) -> str | None:
         env_var = PROVIDER_ENV_VARS.get(self.config.provider.lower())
@@ -384,18 +429,29 @@ class BYOKLLMAdapter:
                 f"{self.config.provider!r}. Set it in your environment or use --dry-run."
             )
         url, headers, payload = self._build_request(prompt, api_key)
-        response = self.transport(url, headers, payload)
-        usage = extract_token_usage(self.config.provider, response)
-        cost = estimate_token_cost_usd(
-            usage,
-            input_cost_per_1m=self.config.input_cost_per_1m,
-            output_cost_per_1m=self.config.output_cost_per_1m,
-        )
-        return CompletionResult(
-            text=self._extract_text(response),
-            usage=usage,
-            estimated_cost_usd=cost,
-        )
+        try:
+            response = self.transport(url, headers, payload)
+            if not isinstance(response, dict):
+                raise ProviderTransportError("Provider HTTP response was not a JSON object.")
+            usage = extract_token_usage(self.config.provider, response)
+            cost = estimate_token_cost_usd(
+                usage,
+                input_cost_per_1m=self.config.input_cost_per_1m,
+                output_cost_per_1m=self.config.output_cost_per_1m,
+            )
+            completion = CompletionResult(
+                text=self._extract_text(response),
+                usage=usage,
+                estimated_cost_usd=cost,
+            )
+        except ProviderTransportError:
+            raise
+        except (BudgetLimitExceededError, MissingAPIKeyError):
+            raise
+        except Exception as exc:
+            raise ProviderTransportError(f"Provider transport failed: {exc}") from exc
+        self._record_completion_cost(completion)
+        return completion
 
     def _build_request(
         self, prompt: str, api_key: str
@@ -456,7 +512,9 @@ class BYOKLLMAdapter:
             if provider == "google":
                 return str(response["candidates"][0]["content"]["parts"][0]["text"])
         except (KeyError, IndexError, TypeError) as exc:
-            raise RuntimeError("Provider response did not contain completion text.") from exc
+            raise ProviderTransportError(
+                "Provider response did not contain completion text."
+            ) from exc
         raise ValueError(f"Unsupported provider {provider!r}.")
 
     def run_task(self, task: TaskSpec) -> NegotiationRunOutput:
