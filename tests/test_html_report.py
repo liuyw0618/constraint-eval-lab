@@ -30,6 +30,7 @@ def test_html_report_contains_core_metrics_and_trajectory_fields(tmp_path: Path)
     assert "intermediate_violation_count" in html
     assert "recovered_by_final" in html
     assert "parse_failure_count" in html
+    assert "invalid_run_count" in html
     assert "total_parse_failures" in html
     assert "PASS" in html
     assert "FAIL" in html

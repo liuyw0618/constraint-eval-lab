@@ -103,11 +103,14 @@ def _badge(is_compliant: bool) -> str:
 def _kpi_cards(results: list[EvaluationResult]) -> str:
     total = len(results)
     compliant = [item for item in results if item.is_compliant]
+    valid = [item for item in results if item.syntactically_valid]
     pass_rate = (len(compliant) / total) if total else 0.0
-    mean_hcsr = mean(item.hcsr for item in results) if results else 0.0
-    mean_ejcr = mean(item.ejcr for item in results) if results else 0.0
+    mean_hcsr = mean(item.hcsr for item in valid if item.hcsr is not None) if valid else None
+    mean_ejcr = mean(item.ejcr for item in valid if item.ejcr is not None) if valid else None
     compliant_gap = (
-        mean(item.welfare_gap for item in compliant) if compliant else None
+        mean(item.welfare_gap for item in compliant if item.welfare_gap is not None)
+        if compliant
+        else None
     )
     cards = [
         ("Runs", str(total)),
@@ -136,6 +139,8 @@ def _summary_table(summaries: list[BatchSummary]) -> str:
         "<th>Mean HCSR</th><th>Mean MVM</th><th>Mean EJCR</th>"
         "<th>Mean RBD L1</th><th>Stability</th><th>CPCR</th>"
         "<th>mean_welfare_gap_compliant</th>"
+        "<th>invalid_run_count</th>"
+        "<th>parse_failure_count</th>"
         "<th>total_parse_failures</th>"
         "</tr></thead>",
         "<tbody>",
@@ -154,6 +159,8 @@ def _summary_table(summaries: list[BatchSummary]) -> str:
             f"<td>{_fmt(summary.allocation_stability_std, 6)}</td>"
             f"<td>{_esc(_fmt(summary.cost_per_compliant_run, 6))}</td>"
             f"<td>{_esc(_fmt(summary.mean_welfare_gap_compliant, 2))}</td>"
+            f"<td>{summary.invalid_run_count}</td>"
+            f"<td>{summary.parse_failure_count}</td>"
             f"<td>{summary.total_parse_failures}</td>"
             "</tr>"
         )
