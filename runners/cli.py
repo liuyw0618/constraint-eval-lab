@@ -15,6 +15,7 @@ from checker.reporter import (
 )
 from runners.llm_adapter import BYOKAdapterConfig, BYOKLLMAdapter
 from runners.mock_runner import run_mock_suite
+from runners.negotiation_runner import run_negotiation
 from tasks.loader import DEFAULT_TASKS_DIR, load_all_tasks
 
 
@@ -25,9 +26,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--mode",
-        choices=["mock", "byok"],
+        choices=["mock", "byok", "negotiate"],
         default="mock",
-        help="Execution mode: offline deterministic 'mock' or 'byok' adapter.",
+        help="Execution mode: offline 'mock', single-shot 'byok', or multi-round 'negotiate'.",
     )
     parser.add_argument(
         "--tasks-dir",
@@ -61,13 +62,24 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Prevent any external API calls when using --mode byok.",
+        help="Prevent any external API calls. This is also the default unless --live is set.",
+    )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Explicitly disable dry-run for BYOK or negotiate modes. Requires an environment API key.",
     )
     parser.add_argument(
         "--max-calls",
         type=int,
         default=10,
         help="Hard upper bound on API calls per CLI invocation.",
+    )
+    parser.add_argument(
+        "--rounds",
+        type=int,
+        default=3,
+        help="Negotiation rounds used only when --mode negotiate.",
     )
     return parser
 
@@ -87,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     if not tasks:
         raise SystemExit(f"No task JSON files found in {args.tasks_dir}")
 
+    dry_run = (not args.live) or args.dry_run
     if args.mode == "mock":
         runs = run_mock_suite(tasks, seeds)
     else:
@@ -94,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
             BYOKAdapterConfig(
                 provider=args.provider,
                 model_name=args.model,
-                dry_run=args.dry_run,
+                dry_run=dry_run,
                 max_calls=args.max_calls,
             )
         )
@@ -102,7 +115,11 @@ def main(argv: list[str] | None = None) -> int:
         for task_id in sorted(tasks):
             task = tasks[task_id]
             for seed in seeds or [task.seed]:
-                runs.append(adapter.run_task(task.model_copy(update={"seed": seed})))
+                seeded = task.model_copy(update={"seed": seed})
+                if args.mode == "negotiate":
+                    runs.append(run_negotiation(seeded, adapter, rounds=args.rounds))
+                else:
+                    runs.append(adapter.run_task(seeded))
 
     results, summaries = evaluate_batch(tasks, runs)
 

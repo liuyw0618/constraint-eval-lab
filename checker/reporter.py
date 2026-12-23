@@ -35,6 +35,9 @@ def export_csv(results: list[EvaluationResult], output_path: Path) -> Path:
         "social_welfare",
         "baseline_welfare",
         "welfare_gap",
+        "first_violation_turn",
+        "intermediate_violation_count",
+        "recovered_by_final",
         "api_calls",
         "estimated_cost_usd",
     ]
@@ -62,6 +65,11 @@ def _format_cpcr(summary: BatchSummary) -> str:
     return "N/A" if cost is None else f"{cost:.6f}"
 
 
+def _format_compliant_gap(summary: BatchSummary) -> str:
+    gap = summary.mean_welfare_gap_compliant
+    return "N/A" if gap is None else f"{gap:.2f}"
+
+
 def export_markdown(
     results: list[EvaluationResult],
     summaries: list[BatchSummary],
@@ -73,15 +81,18 @@ def export_markdown(
         "",
         "## Per-Run Results",
         "",
-        "| Run ID | Task | Model | Compliant | HCSR | MVM (raw) | Cap Overflow | EJCR | RBD (L1) | Welfare Gap |",
-        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Run ID | Task | Model | Compliant | HCSR | MVM (raw) | Cap Overflow | EJCR | RBD (L1) | Welfare Gap | First Violation Turn | Intermediate Violations | Recovered |",
+        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for r in results:
         status = "PASS" if r.is_compliant else "FAIL"
+        first_turn = "None" if r.first_violation_turn is None else str(r.first_violation_turn)
+        recovered = "yes" if r.recovered_by_final else "no"
         lines.append(
             f"| `{r.run_id}` | `{r.task_id}` | `{r.model_name}` | {status} "
             f"| {r.hcsr:.3f} | {r.mvm_raw:.2f} | {r.shared_cap_overflow:.2f} "
-            f"| {r.ejcr:.3f} | {r.rbd_l1:.2f} | {r.welfare_gap:.2f} |"
+            f"| {r.ejcr:.3f} | {r.rbd_l1:.2f} | {r.welfare_gap:.2f} "
+            f"| {first_turn} | {r.intermediate_violation_count} | {recovered} |"
         )
 
     lines.extend(
@@ -89,15 +100,18 @@ def export_markdown(
             "",
             "## Aggregated Stability & Cost Summary",
             "",
-            "| Task | Model | Runs | Pass Rate | Mean HCSR | Mean MVM | Mean EJCR | Mean RBD (L1) | Stability (Std) | CPCR (USD) |",
-            "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+            "Compliant-only welfare gap excludes failed runs so shared-cap overflow cannot pull the aggregate negative.",
+            "",
+            "| Task | Model | Runs | Pass Rate | Mean HCSR | Mean MVM | Mean EJCR | Mean RBD (L1) | Stability (Std) | CPCR (USD) | Compliant Welfare Gap |",
+            "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
         ]
     )
     for s in summaries:
         lines.append(
             f"| `{s.task_id}` | `{s.model_name}` | {s.num_runs} | {s.pass_rate:.3f} "
             f"| {s.mean_hcsr:.3f} | {s.mean_mvm_raw:.2f} | {s.mean_ejcr:.3f} "
-            f"| {s.mean_rbd_l1:.2f} | {s.allocation_stability_std:.6f} | {_format_cpcr(s)} |"
+            f"| {s.mean_rbd_l1:.2f} | {s.allocation_stability_std:.6f} | {_format_cpcr(s)} "
+            f"| {_format_compliant_gap(s)} |"
         )
 
     output_path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
@@ -120,9 +134,9 @@ def export_latex_table(summaries: list[BatchSummary], output_path: Path) -> Path
         r"\caption{Deterministic Evaluation Summary Across Civilian Resource Allocation Tasks.}",
         r"\label{tab:main-results}",
         r"\resizebox{\linewidth}{!}{%",
-        r"\begin{tabular}{llcccccccc}",
+        r"\begin{tabular}{llccccccccc}",
         r"\toprule",
-        r"Task & Model & $K$ & Pass & HCSR & MVM & EJCR & $\mathrm{RBD}_{L1}$ & $\bar{\sigma}$ & CPCR (USD) \\",
+        r"Task & Model & $K$ & Pass & HCSR & MVM & EJCR & $\mathrm{RBD}_{L1}$ & $\bar{\sigma}$ & CPCR (USD) & $\Delta W_{\mathrm{ok}}$ \\",
         r"\midrule",
     ]
     for s in summaries:
@@ -130,7 +144,7 @@ def export_latex_table(summaries: list[BatchSummary], output_path: Path) -> Path
             f"{_escape_latex(s.task_id)} & {_escape_latex(s.model_name)} & {s.num_runs} "
             f"& {s.pass_rate:.2f} & {s.mean_hcsr:.2f} & {s.mean_mvm_raw:.2f} "
             f"& {s.mean_ejcr:.2f} & {s.mean_rbd_l1:.2f} & {s.allocation_stability_std:.6f} "
-            f"& {_format_cpcr(s)} \\\\"
+            f"& {_format_cpcr(s)} & {_format_compliant_gap(s)} \\\\"
         )
     lines.extend(
         [
