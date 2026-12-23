@@ -1,0 +1,4 @@
+run_id,task_id,model_name,seed,is_compliant,hcsr,mvm_raw,mvm_norm,shared_cap_overflow,ejcr,explanation_coverage,rbd_l1,social_welfare,baseline_welfare,welfare_gap,first_violation_turn,intermediate_violation_count,recovered_by_final,api_calls,estimated_cost_usd
+cloud_gpu_002_negotiate_dry-run_s202,cloud_gpu_002,dry-run:openai/dry-run-placeholder,202,True,1.0,0.0,0.0,0.0,1.0,1.0,0.0,120.0,120.0,0.0,,0,False,0,0.0
+corp_budget_001_negotiate_dry-run_s101,corp_budget_001,dry-run:openai/dry-run-placeholder,101,True,1.0,0.0,0.0,0.0,1.0,1.0,0.0,112.5,112.5,0.0,,0,False,0,0.0
+project_staffing_003_negotiate_dry-run_s303,project_staffing_003,dry-run:openai/dry-run-placeholder,303,True,1.0,0.0,0.0,0.0,1.0,1.0,0.0,103.7,103.7,0.0,,0,False,0,0.0

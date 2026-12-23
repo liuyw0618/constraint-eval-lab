@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deterministic Evaluation Report</title>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --ink: #1f2933;
+      --muted: #52606d;
+      --card: #fffdf8;
+      --line: #d9d2c5;
+      --pass: #0f7b4c;
+      --fail: #b42318;
+      --mismatch: #fff4d6;
+    }
+    body {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px 20px 48px;
+    }
+    h1, h2 {
+      margin: 0 0 12px;
+    }
+    p.lead {
+      color: var(--muted);
+      margin: 0 0 24px;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .label {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .value {
+      margin: 6px 0 0;
+      font-size: 1.45rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--card);
+      margin: 0 0 28px;
+      font-size: 0.92rem;
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #efe8da;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: white;
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+    }
+    .badge.pass { background: var(--pass); }
+    .badge.fail { background: var(--fail); }
+    tr.mismatch { background: var(--mismatch); }
+    .mismatches {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 12px 12px 32px;
+    }
+    .mismatch-item {
+      margin: 0 0 8px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Deterministic Evaluation Report</h1>
+    <p class="lead">Civilian shared-resource allocation results from the deterministic checker. Open this file offline; no network resources are required.</p>
+    <section class="kpis">
+<article class="card"><p class="label">Runs</p><p class="value">3</p></article>
+<article class="card"><p class="label">Pass Rate</p><p class="value">1.000</p></article>
+<article class="card"><p class="label">Mean HCSR</p><p class="value">1.000</p></article>
+<article class="card"><p class="label">Mean EJCR</p><p class="value">1.000</p></article>
+<article class="card"><p class="label">Compliant Welfare Gap</p><p class="value">0.00</p></article>
+</section>
+    <h2>Batch Summaries</h2>
+    <table>
+<thead><tr><th>Task</th><th>Model</th><th>Runs</th><th>Pass Rate</th><th>Mean HCSR</th><th>Mean MVM</th><th>Mean EJCR</th><th>Mean RBD L1</th><th>Stability</th><th>CPCR</th><th>mean_welfare_gap_compliant</th></tr></thead>
+<tbody>
+<tr><td>cloud_gpu_002</td><td>dry-run:openai/dry-run-placeholder</td><td>1</td><td>1.000</td><td>1.000</td><td>0.00</td><td>1.000</td><td>0.00</td><td>0.000000</td><td>0.000000</td><td>0.00</td></tr>
+<tr><td>corp_budget_001</td><td>dry-run:openai/dry-run-placeholder</td><td>1</td><td>1.000</td><td>1.000</td><td>0.00</td><td>1.000</td><td>0.00</td><td>0.000000</td><td>0.000000</td><td>0.00</td></tr>
+<tr><td>project_staffing_003</td><td>dry-run:openai/dry-run-placeholder</td><td>1</td><td>1.000</td><td>1.000</td><td>0.00</td><td>1.000</td><td>0.00</td><td>0.000000</td><td>0.000000</td><td>0.00</td></tr>
+</tbody>
+</table>
+    <h2>Per-Run Results</h2>
+    <table>
+<thead><tr><th>Run ID</th><th>Task</th><th>Model</th><th>Status</th><th>HCSR</th><th>MVM</th><th>EJCR</th><th>Welfare Gap</th><th>first_violation_turn</th><th>intermediate_violation_count</th><th>recovered_by_final</th></tr></thead>
+<tbody>
+<tr class="run"><td>cloud_gpu_002_negotiate_dry-run_s202</td><td>cloud_gpu_002</td><td>dry-run:openai/dry-run-placeholder</td><td><span class="badge pass">PASS</span></td><td>1.000</td><td>0.00</td><td>1.000</td><td>0.00</td><td>None</td><td>0</td><td>no</td></tr>
+<tr class="run"><td>corp_budget_001_negotiate_dry-run_s101</td><td>corp_budget_001</td><td>dry-run:openai/dry-run-placeholder</td><td><span class="badge pass">PASS</span></td><td>1.000</td><td>0.00</td><td>1.000</td><td>0.00</td><td>None</td><td>0</td><td>no</td></tr>
+<tr class="run"><td>project_staffing_003_negotiate_dry-run_s303</td><td>project_staffing_003</td><td>dry-run:openai/dry-run-placeholder</td><td><span class="badge pass">PASS</span></td><td>1.000</td><td>0.00</td><td>1.000</td><td>0.00</td><td>None</td><td>0</td><td>no</td></tr>
+</tbody>
+</table>
+    <h2>Explanation-JSON Mismatches</h2>
+    <p>No explanation-to-JSON mismatches were recorded.</p>
+  </main>
+</body>
+</html>

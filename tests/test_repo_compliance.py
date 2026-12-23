@@ -26,6 +26,7 @@ TEXT_EXTENSIONS = {
     ".jsonl",
     ".csv",
     ".tex",
+    ".html",
     ".toml",
     ".txt",
     ".yml",
