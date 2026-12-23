@@ -37,7 +37,7 @@ def _baseline_json(budget, explanation: str | None = None) -> str:
 
 
 def _live_adapter(budget, replies: list[str], usage: dict | None = None, max_calls: int = 20):
-    remaining = list(replies)
+    remaining = list(replies) + [json.dumps({"accept": True})] * 12
 
     def fake_transport(url, headers, payload):
         text = remaining.pop(0)
@@ -133,10 +133,11 @@ def test_final_parse_failure_does_not_zero_fill_or_reuse_prior_proposal(budget, 
     monkeypatch.setenv("OPENAI_API_KEY", "test-key-not-real")
     replies = [_baseline_json(budget), _baseline_json(budget), "NOT-JSON"]
     run = run_negotiation(budget, _live_adapter(budget, replies), rounds=1)
-    assert run.rounds[-1].parse_failed is True
-    assert run.rounds[-1].proposal_allocation is None
+    proposal_rounds = [round_ for round_ in run.rounds if round_.round_index == 1]
+    assert proposal_rounds[-1].parse_failed is True
+    assert proposal_rounds[-1].proposal_allocation is None
     assert run.final_allocation == {}
-    assert all(value != 0.0 for value in run.rounds[0].proposal_allocation.values())
+    assert all(value != 0.0 for value in proposal_rounds[0].proposal_allocation.values())
     result = evaluate_run(budget, run)
     assert result.parse_failure_count == 1
     assert result.is_compliant is False
@@ -269,13 +270,13 @@ def test_live_usage_records_configured_token_cost(budget, monkeypatch):
         usage={"prompt_tokens": 1_000_000, "completion_tokens": 500_000},
     )
     run = run_negotiation(budget, adapter, rounds=1)
-    # 3 turns * (1M * $2 + 0.5M * $4) = 3 * $4 = $12
-    assert run.api_calls == len(budget.roles)
-    assert run.estimated_cost_usd == pytest.approx(12.0)
+    # 3 proposal turns + 3 acceptance votes, each (1M * $2 + 0.5M * $4) = $4
+    assert run.api_calls == 2 * len(budget.roles)
+    assert run.estimated_cost_usd == pytest.approx(24.0)
     result = evaluate_run(budget, run)
     _, summaries = evaluate_batch({budget.task_id: budget}, [run])
-    assert result.estimated_cost_usd == pytest.approx(12.0)
-    assert summaries[0].cost_per_compliant_run == pytest.approx(12.0)
+    assert result.estimated_cost_usd == pytest.approx(24.0)
+    assert summaries[0].cost_per_compliant_run == pytest.approx(24.0)
 
 
 def test_token_cost_helpers_read_provider_usage_and_env_prices(monkeypatch):

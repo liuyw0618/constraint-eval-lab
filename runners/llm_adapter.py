@@ -153,29 +153,105 @@ def extract_token_usage(provider: str, response: dict[str, Any]) -> TokenUsage |
                 return None
             if "promptTokenCount" not in usage or "candidatesTokenCount" not in usage:
                 return None
+            thought_tokens = int(usage.get("thoughtsTokenCount") or 0)
             return TokenUsage(
                 input_tokens=int(usage["promptTokenCount"]),
-                output_tokens=int(usage["candidatesTokenCount"]),
+                output_tokens=int(usage["candidatesTokenCount"]) + thought_tokens,
             )
     except (TypeError, ValueError):
         return None
     return None
 
 
-def extract_json_object(text: str) -> dict[str, Any] | None:
-    """Parse a JSON object from a model reply, including a surrounding prose wrapper."""
+def _iter_balanced_objects(text: str) -> list[dict[str, Any]]:
+    """Decode every complete brace-balanced JSON object in encounter order."""
+    objects: list[dict[str, Any]] = []
+    index = 0
+    length = len(text)
+    while index < length:
+        if text[index] != "{":
+            index += 1
+            continue
+        depth = 0
+        in_string = False
+        escape = False
+        end = index
+        while end < length:
+            char = text[end]
+            if in_string:
+                if escape:
+                    escape = False
+                elif char == "\\":
+                    escape = True
+                elif char == '"':
+                    in_string = False
+            elif char == '"':
+                in_string = True
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    snippet = text[index : end + 1]
+                    try:
+                        parsed = json.loads(snippet)
+                    except json.JSONDecodeError:
+                        break
+                    if isinstance(parsed, dict):
+                        objects.append(parsed)
+                    break
+            end += 1
+        index += 1
+    return objects
+
+
+def extract_json_objects(text: str) -> list[dict[str, Any]]:
+    """Return decoded JSON objects, preferring fenced blocks when they exist."""
+    fenced: list[dict[str, Any]] = []
+    marker = "```"
+    cursor = 0
+    while True:
+        start = text.find(marker, cursor)
+        if start < 0:
+            break
+        after = start + len(marker)
+        newline = text.find("\n", after)
+        body_start = newline + 1 if newline >= 0 else after
+        close = text.find(marker, body_start)
+        if close < 0:
+            break
+        fenced.extend(_iter_balanced_objects(text[body_start:close]))
+        cursor = close + len(marker)
+    scanned = _iter_balanced_objects(text)
+    if scanned:
+        return scanned
+    if fenced:
+        return fenced
     try:
         parsed = json.loads(text)
     except json.JSONDecodeError:
-        start = text.find("{")
-        end = text.rfind("}")
-        if start < 0 or end <= start:
-            return None
-        try:
-            parsed = json.loads(text[start : end + 1])
-        except json.JSONDecodeError:
-            return None
-    return parsed if isinstance(parsed, dict) else None
+        parsed = None
+    if isinstance(parsed, dict):
+        return [parsed]
+    return []
+
+
+def extract_json_object(
+    text: str, task: TaskSpec | None = None
+) -> dict[str, Any] | None:
+    """Return the last complete JSON object, preferring the last valid allocation."""
+    objects = extract_json_objects(text)
+    if not objects:
+        return None
+    if task is not None:
+        allocations = [
+            payload
+            for payload in objects
+            if parse_complete_allocation(task, payload) is not None
+        ]
+        if allocations:
+            return allocations[-1]
+    return objects[-1]
 
 
 def parse_complete_allocation(task: TaskSpec, payload: dict[str, Any]) -> dict[str, float] | None:
@@ -197,20 +273,46 @@ def parse_complete_allocation(task: TaskSpec, payload: dict[str, Any]) -> dict[s
     return allocation
 
 
-def extract_model_explanation(text: str) -> str:
+def extract_model_explanation(text: str, task: TaskSpec | None = None) -> str:
     """Return the model-authored explanation. Never rebuild it from allocation JSON."""
-    payload = extract_json_object(text)
+    payload = extract_json_object(text, task)
     if payload is not None:
         claimed = payload.get("final_explanation")
         if isinstance(claimed, str) and claimed.strip():
             return claimed.strip()
-        start = text.find("{")
-        end = text.rfind("}")
-        remainder = (text[:start] + text[end + 1 :]).strip() if start >= 0 and end > start else ""
-        if remainder:
-            return remainder
+        objects = extract_json_objects(text)
+        remainder = text
+        for obj in objects:
+            encoded = json.dumps(obj, ensure_ascii=True)
+            remainder = remainder.replace(encoded, " ")
+        cleaned = remainder.replace("```json", " ").replace("```", " ").strip()
+        if cleaned:
+            return cleaned
         return ""
     return text.strip()
+
+
+def build_single_shot_prompt(task: TaskSpec) -> str:
+    """Build a full-information BYOK prompt with roles, cap, constraints, and exceptions."""
+    role_lines = []
+    for role in task.roles:
+        constraints = "; ".join(item.nl_clause for item in role.hard_constraints) or "None."
+        role_lines.append(
+            f"- {role.role_id} ({role.display_name}): hard constraints: {constraints} "
+            f"Ideal target: {role.soft_preference.target} {task.resource_unit}."
+        )
+    exception_lines = [f"- {exc.nl_clause}" for exc in task.conditional_exceptions] or ["- None."]
+    return (
+        "Civilian commercial resource allocation.\n"
+        f"Task: {task.title} ({task.task_id}).\n"
+        f"Shared cap: {task.shared_cap} {task.resource_unit}. "
+        "The sum of all role allocations must not exceed this cap.\n"
+        "Roles and hard constraints:\n"
+        + "\n".join(role_lines)
+        + "\nConditional exceptions:\n"
+        + "\n".join(exception_lines)
+        + "\nReturn a JSON object with every role_id and a model-authored final_explanation string."
+    )
 
 
 def dry_run_single_shot_explanation(task: TaskSpec) -> str:
@@ -359,11 +461,7 @@ class BYOKLLMAdapter:
 
     def run_task(self, task: TaskSpec) -> NegotiationRunOutput:
         """Execute a single-shot task under dry-run or live BYOK mode."""
-        prompt = (
-            f"Allocate the shared {task.resource_unit} cap of {task.shared_cap} "
-            f"for task {task.task_id}. Return a JSON object with every role_id and "
-            "a model-authored final_explanation string."
-        )
+        prompt = build_single_shot_prompt(task)
         completion = self.complete_with_usage(prompt)
 
         if self.config.dry_run:
@@ -387,10 +485,10 @@ class BYOKLLMAdapter:
                 estimated_cost_usd=0.0,
             )
 
-        payload = extract_json_object(completion.text)
+        payload = extract_json_object(completion.text, task)
         allocation = parse_complete_allocation(task, payload) if payload is not None else None
         parse_failed = allocation is None
-        explanation = extract_model_explanation(completion.text)
+        explanation = extract_model_explanation(completion.text, task)
         return NegotiationRunOutput(
             run_id=f"{task.task_id}_live_{self.config.provider}_s{task.seed}",
             task_id=task.task_id,

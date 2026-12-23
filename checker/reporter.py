@@ -39,6 +39,7 @@ def export_csv(results: list[EvaluationResult], output_path: Path) -> Path:
         "intermediate_violation_count",
         "recovered_by_final",
         "parse_failure_count",
+        "agreement_reached",
         "api_calls",
         "estimated_cost_usd",
     ]

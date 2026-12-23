@@ -221,6 +221,7 @@ def test_intermediate_parse_failure_does_not_void_compliant_final_allocation(bud
     final_payload = dict(budget.reference_baseline.allocations)
     final_payload["final_explanation"] = explanation
     replies = [baseline_json, "NOT-JSON", json.dumps(final_payload)]
+    replies.extend([json.dumps({"accept": True})] * len(budget.roles))
 
     remaining = list(replies)
 
@@ -235,7 +236,7 @@ def test_intermediate_parse_failure_does_not_void_compliant_final_allocation(bud
             provider="openai",
             model_name="live",
             dry_run=False,
-            max_calls=5,
+            max_calls=8,
             input_cost_per_1m=1.0,
             output_cost_per_1m=1.0,
         ),

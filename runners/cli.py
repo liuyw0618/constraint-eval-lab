@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import sys
 from pathlib import Path
 
 from checker.evaluator import evaluate_batch
@@ -14,9 +16,14 @@ from checker.reporter import (
     export_markdown,
     export_summary_csv,
 )
-from runners.llm_adapter import BYOKAdapterConfig, BYOKLLMAdapter
+from runners.llm_adapter import (
+    BYOKAdapterConfig,
+    BYOKLLMAdapter,
+    BudgetLimitExceededError,
+    MissingAPIKeyError,
+)
 from runners.mock_runner import run_mock_suite
-from runners.negotiation_runner import run_negotiation
+from runners.negotiation_runner import required_negotiation_calls, run_negotiation
 from tasks.loader import DEFAULT_TASKS_DIR, load_all_tasks
 
 
@@ -73,8 +80,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--max-calls",
         type=int,
-        default=10,
-        help="Hard upper bound on API calls per CLI invocation.",
+        default=None,
+        help="Hard upper bound on API calls per CLI invocation. Defaults to 10, or the negotiate estimate.",
     )
     parser.add_argument(
         "--rounds",
@@ -85,9 +92,43 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _task_seeds(task, seeds: list[int] | None) -> list[int]:
+    return list(seeds) if seeds is not None else [task.seed]
+
+
+def estimate_required_calls(mode: str, tasks: dict, seeds: list[int] | None, rounds: int) -> int:
+    """Return the number of adapter calls needed to finish the requested batch."""
+    total = 0
+    for task_id in sorted(tasks):
+        task = tasks[task_id]
+        copies = len(_task_seeds(task, seeds))
+        if mode == "negotiate":
+            total += copies * required_negotiation_calls(task, rounds)
+        elif mode == "byok":
+            total += copies
+    return total
+
+
+def _write_interrupted_log(path: Path, records: list[dict]) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(records, ensure_ascii=True, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def _export_reports(results, summaries, reports_dir: Path) -> tuple[Path, ...]:
+    jsonl_path = export_jsonl(results, reports_dir / "eval_results.jsonl")
+    csv_path = export_csv(results, reports_dir / "eval_results.csv")
+    summary_path = export_summary_csv(summaries, reports_dir / "eval_summary.csv")
+    md_path = export_markdown(results, summaries, reports_dir / "eval_report.md")
+    tex_path = export_latex_table(summaries, reports_dir / "eval_table.tex")
+    html_path = export_html(results, summaries, reports_dir / "eval_report.html")
+    return jsonl_path, csv_path, summary_path, md_path, tex_path, html_path
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    args = parser.parse_args(raw_argv)
     seeds = None
     if args.seeds:
         try:
@@ -101,40 +142,84 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"No task JSON files found in {args.tasks_dir}")
 
     dry_run = (not args.live) or args.dry_run
+    interrupted: list[dict] = []
     if args.mode == "mock":
         runs = run_mock_suite(tasks, seeds)
     else:
+        required = estimate_required_calls(args.mode, tasks, seeds, args.rounds)
+        if args.max_calls is None:
+            max_calls = required if args.mode == "negotiate" else 10
+        else:
+            max_calls = args.max_calls
+        print(
+            f"Estimated adapter calls for this {args.mode} batch: {required}. "
+            f"Call budget: {max_calls}."
+        )
         adapter = BYOKLLMAdapter(
             BYOKAdapterConfig(
                 provider=args.provider,
                 model_name=args.model,
                 dry_run=dry_run,
-                max_calls=args.max_calls,
+                max_calls=max_calls,
             )
         )
         runs = []
+        stop_batch = False
         for task_id in sorted(tasks):
             task = tasks[task_id]
-            for seed in seeds or [task.seed]:
+            for seed in _task_seeds(task, seeds):
+                if stop_batch:
+                    interrupted.append(
+                        {
+                            "task_id": task.task_id,
+                            "seed": seed,
+                            "reason": "skipped_after_call_limit",
+                            "error": "The batch stopped after the call budget was exhausted.",
+                        }
+                    )
+                    continue
                 seeded = task.model_copy(update={"seed": seed})
-                if args.mode == "negotiate":
-                    runs.append(run_negotiation(seeded, adapter, rounds=args.rounds))
-                else:
-                    runs.append(adapter.run_task(seeded))
+                try:
+                    if args.mode == "negotiate":
+                        runs.append(run_negotiation(seeded, adapter, rounds=args.rounds))
+                    else:
+                        runs.append(adapter.run_task(seeded))
+                except BudgetLimitExceededError as exc:
+                    interrupted.append(
+                        {
+                            "task_id": task.task_id,
+                            "seed": seed,
+                            "reason": "call_limit",
+                            "error": str(exc),
+                            "calls_used": adapter.calls_used,
+                        }
+                    )
+                    stop_batch = True
+                except (MissingAPIKeyError, RuntimeError) as exc:
+                    interrupted.append(
+                        {
+                            "task_id": task.task_id,
+                            "seed": seed,
+                            "reason": "provider_error",
+                            "error": str(exc),
+                            "calls_used": adapter.calls_used,
+                        }
+                    )
 
     results, summaries = evaluate_batch(tasks, runs)
 
     reports_dir: Path = args.reports_dir
-    jsonl_path = export_jsonl(results, reports_dir / "eval_results.jsonl")
-    csv_path = export_csv(results, reports_dir / "eval_results.csv")
-    summary_path = export_summary_csv(summaries, reports_dir / "eval_summary.csv")
-    md_path = export_markdown(results, summaries, reports_dir / "eval_report.md")
-    tex_path = export_latex_table(summaries, reports_dir / "eval_table.tex")
-    html_path = export_html(results, summaries, reports_dir / "eval_report.html")
+    exported = _export_reports(results, summaries, reports_dir)
+    interrupted_path = _write_interrupted_log(reports_dir / "interrupted_runs.json", interrupted)
 
     passed = sum(1 for r in results if r.is_compliant)
     print(f"Evaluated {len(results)} runs across {len(tasks)} tasks ({passed} compliant, {len(results) - passed} failed).")
-    print(f"Exported: {jsonl_path}, {csv_path}, {summary_path}, {md_path}, {tex_path}, {html_path}")
+    if interrupted:
+        print(
+            f"Interrupted or skipped runs excluded from K: {len(interrupted)}. "
+            f"See {interrupted_path}."
+        )
+    print(f"Exported: {', '.join(str(path) for path in exported)}, {interrupted_path}")
     return 0
 
 

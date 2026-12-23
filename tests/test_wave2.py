@@ -83,7 +83,7 @@ def test_role_prompt_hides_other_private_floors(budget):
     assert platform.hard_constraints[0].nl_clause in prompt
     assert growth.hard_constraints[0].nl_clause not in prompt
     assert growth.hard_constraints[1].nl_clause not in prompt
-    assert "Public proposal history" in prompt
+    assert "Public proposal and argument history" in prompt
 
 
 def test_negotiation_runner_records_snapshots_without_leaking_constraints(budget):
@@ -99,8 +99,11 @@ def test_negotiation_runner_records_snapshots_without_leaking_constraints(budget
 
     adapter.complete_with_usage = _capture  # type: ignore[method-assign]
     run = run_negotiation(budget, adapter, rounds=2)
-    assert len(run.rounds) == 2 * len(budget.roles)
-    assert all(round_.proposal_allocation for round_ in run.rounds)
+    proposal_rounds = [round_ for round_ in run.rounds if round_.proposal_allocation]
+    assert len(proposal_rounds) == 2 * len(budget.roles)
+    assert len(run.rounds) == 3 * len(budget.roles)
+    assert all(round_.proposal_allocation for round_ in proposal_rounds)
+    assert run.agreement_reached is True
     growth_clause = budget.roles[1].hard_constraints[0].nl_clause
     platform_prompts = [
         prompt for prompt in captured if "Platform Engineering (platform_eng)" in prompt
