@@ -38,12 +38,13 @@ Single civilian Python codebase driving four parallel tracks:
 | W2-11 | Track 5 | Re-verify W2-10 live-run fixes & protocol upgrades; sync `SPEC.md` v0.3 and `paper13/sections/03_methodology_and_metrics.md` | `Claude` | Merged via PR #5; 4 remaining pre-live defects + missing fields logged in `DISPATCH/inbox/w2_11_verification.md` |
 | W2-12 | Track 1 | Final pre-live patch from `DISPATCH/inbox/w2_11_verification.md` (strict vote parser, sealed ballots, transport resilience + interrupted cost logging, nested-JSON explanation fix, `agreement_rate`/`agreed_compliant_rate`/`speaking_order`) | `Grok` | Merged via `feat/grok-w2-12-prelive-final` (`cf96716`); `137 passed` |
 | W3-01 | Track 1/4/5 | Exact baseline solver (`checker/solver.py`), 24-task 4-tier civilian `tasks/suite_v1/`, upgraded HTML report (cross-model comparison + collapsible failure transcripts), and M6 cross-provider sampling parity | `Grok` | Merged via `feat/grok-wave3-benchmark-suite` (`8c77d5e`); `147 passed`; 24-task HTML report exported |
+| W3-02 | Track 3/5 | Final W2-12 green-light verdict + `SPEC.md` v0.3.1 + compilable `paper13/main.tex` (arXiv 7p / LNCS 8.6p) + `references.bib` + `reproduce.md` + `portfolio/prd_and_interview_plan.md` | `Claude` | Merged via PR #6; 1 remaining paid-run blocker (`runs.jsonl` raw transcript archival) logged in `DISPATCH/inbox/w2_12_greenlight.md` |
 
 ## Doing
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
-| W3-02 | Track 3/5 | Final W2-12 green-light verdict + `SPEC.md` v0.3.1 + full `paper13/main.tex` / `references.bib` / `reproduce.md` + `portfolio/prd_and_interview_plan.md` | `Claude` | Branch `docs/claude-wave3-paper-prd` PR passes compliance & review |
+| W3-03 | Track 1/5 | Archive raw `NegotiationRunOutput` transcripts (`runs.jsonl`) + fix `final_allocation` wrapper & Anthropic/Google empty-text billing (`DISPATCH/inbox/w2_12_greenlight.md`) + optional full-info multi-turn 3rd ablation arm | `Grok` | Every paid run is archived & re-scorable; `pytest` green |
 
 ## Todo (Wave 2 Queue — Quota-Balanced: Grok + Claude Primary)
 
