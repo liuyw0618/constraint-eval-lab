@@ -61,14 +61,16 @@ def export_summary_csv(summaries: list[BatchSummary], output_path: Path) -> Path
     return output_path
 
 
+def _format_optional(value: float | None, digits: int) -> str:
+    return "N/A" if value is None else f"{value:.{digits}f}"
+
+
 def _format_cpcr(summary: BatchSummary) -> str:
-    cost = summary.cost_per_compliant_run
-    return "N/A" if cost is None else f"{cost:.6f}"
+    return _format_optional(summary.cost_per_compliant_run, 6)
 
 
 def _format_compliant_gap(summary: BatchSummary) -> str:
-    gap = summary.mean_welfare_gap_compliant
-    return "N/A" if gap is None else f"{gap:.2f}"
+    return _format_optional(summary.mean_welfare_gap_compliant, 2)
 
 
 def export_markdown(
@@ -91,8 +93,10 @@ def export_markdown(
         recovered = "yes" if r.recovered_by_final else "no"
         lines.append(
             f"| `{r.run_id}` | `{r.task_id}` | `{r.model_name}` | {status} "
-            f"| {r.hcsr:.3f} | {r.mvm_raw:.2f} | {r.shared_cap_overflow:.2f} "
-            f"| {r.ejcr:.3f} | {r.rbd_l1:.2f} | {r.welfare_gap:.2f} "
+            f"| {_format_optional(r.hcsr, 3)} | {_format_optional(r.mvm_raw, 2)} "
+            f"| {_format_optional(r.shared_cap_overflow, 2)} "
+            f"| {_format_optional(r.ejcr, 3)} | {_format_optional(r.rbd_l1, 2)} "
+            f"| {_format_optional(r.welfare_gap, 2)} "
             f"| {first_turn} | {r.intermediate_violation_count} | {recovered} "
             f"| {r.parse_failure_count} |"
         )
@@ -104,16 +108,17 @@ def export_markdown(
             "",
             "Compliant-only welfare gap excludes failed runs so shared-cap overflow cannot pull the aggregate negative.",
             "",
-            "| Task | Model | Runs | Pass Rate | Mean HCSR | Mean MVM | Mean EJCR | Mean RBD (L1) | Stability (Std) | CPCR (USD) | Compliant Welfare Gap | Parse Failures |",
-            "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+            "| Task | Model | Runs | Pass Rate | Mean HCSR | Mean MVM | Mean EJCR | Mean RBD (L1) | Stability (Std) | CPCR (USD) | Compliant Welfare Gap | Invalid Runs | Parse Failures |",
+            "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
         ]
     )
     for s in summaries:
         lines.append(
             f"| `{s.task_id}` | `{s.model_name}` | {s.num_runs} | {s.pass_rate:.3f} "
-            f"| {s.mean_hcsr:.3f} | {s.mean_mvm_raw:.2f} | {s.mean_ejcr:.3f} "
-            f"| {s.mean_rbd_l1:.2f} | {s.allocation_stability_std:.6f} | {_format_cpcr(s)} "
-            f"| {_format_compliant_gap(s)} | {s.total_parse_failures} |"
+            f"| {_format_optional(s.mean_hcsr, 3)} | {_format_optional(s.mean_mvm_raw, 2)} "
+            f"| {_format_optional(s.mean_ejcr, 3)} "
+            f"| {_format_optional(s.mean_rbd_l1, 2)} | {_format_optional(s.allocation_stability_std, 6)} | {_format_cpcr(s)} "
+            f"| {_format_compliant_gap(s)} | {s.invalid_run_count} | {s.parse_failure_count} |"
         )
 
     output_path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
@@ -136,17 +141,19 @@ def export_latex_table(summaries: list[BatchSummary], output_path: Path) -> Path
         r"\caption{Deterministic Evaluation Summary Across Civilian Resource Allocation Tasks.}",
         r"\label{tab:main-results}",
         r"\resizebox{\linewidth}{!}{%",
-        r"\begin{tabular}{llccccccccc}",
+        r"\begin{tabular}{llccccccccccc}",
         r"\toprule",
-        r"Task & Model & $K$ & Pass & HCSR & MVM & EJCR & $\mathrm{RBD}_{L1}$ & $\bar{\sigma}$ & CPCR (USD) & $\Delta W_{\mathrm{ok}}$ \\",
+        r"Task & Model & $K$ & Pass & HCSR & MVM & EJCR & $\mathrm{RBD}_{L1}$ & $\bar{\sigma}$ & CPCR (USD) & $\Delta W_{\mathrm{ok}}$ & Invalid & ParseFail \\",
         r"\midrule",
     ]
     for s in summaries:
         lines.append(
             f"{_escape_latex(s.task_id)} & {_escape_latex(s.model_name)} & {s.num_runs} "
-            f"& {s.pass_rate:.2f} & {s.mean_hcsr:.2f} & {s.mean_mvm_raw:.2f} "
-            f"& {s.mean_ejcr:.2f} & {s.mean_rbd_l1:.2f} & {s.allocation_stability_std:.6f} "
-            f"& {_format_cpcr(s)} & {_format_compliant_gap(s)} \\\\"
+            f"& {s.pass_rate:.2f} & {_format_optional(s.mean_hcsr, 2)} & {_format_optional(s.mean_mvm_raw, 2)} "
+            f"& {_format_optional(s.mean_ejcr, 2)} & {_format_optional(s.mean_rbd_l1, 2)} "
+            f"& {_format_optional(s.allocation_stability_std, 6)} "
+            f"& {_format_cpcr(s)} & {_format_compliant_gap(s)} "
+            f"& {s.invalid_run_count} & {s.parse_failure_count} \\\\"
         )
     lines.extend(
         [

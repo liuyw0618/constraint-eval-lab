@@ -48,8 +48,8 @@ class TokenUsage:
 @dataclass(frozen=True)
 class CompletionResult:
     text: str
-    usage: TokenUsage = field(default_factory=TokenUsage)
-    estimated_cost_usd: float = 0.0
+    usage: TokenUsage | None = None
+    estimated_cost_usd: float | None = 0.0
 
 
 def default_http_transport(
@@ -104,50 +104,62 @@ def load_token_prices_per_million(
 
 
 def estimate_token_cost_usd(
-    usage: TokenUsage,
+    usage: TokenUsage | None,
     *,
     input_cost_per_1m: float | None = None,
     output_cost_per_1m: float | None = None,
-) -> float:
-    """Convert recorded token usage into USD using configured per-million prices."""
+) -> float | None:
+    """Convert recorded token usage into USD. Unknown usage or prices yield None."""
+    if usage is None:
+        return None
     resolved_input, resolved_output = load_token_prices_per_million(
         input_cost_per_1m, output_cost_per_1m
     )
-    if resolved_input is None and resolved_output is None:
-        return 0.0
-    input_price = 0.0 if resolved_input is None else resolved_input
-    output_price = 0.0 if resolved_output is None else resolved_output
-    cost = (usage.input_tokens / 1_000_000.0) * input_price + (
+    if resolved_input is None or resolved_output is None:
+        return None
+    cost = (usage.input_tokens / 1_000_000.0) * resolved_input + (
         usage.output_tokens / 1_000_000.0
-    ) * output_price
+    ) * resolved_output
     return round(cost, 8)
 
 
-def extract_token_usage(provider: str, response: dict[str, Any]) -> TokenUsage:
-    """Read provider-specific usage counters. Missing usage stays at zero."""
+def extract_token_usage(provider: str, response: dict[str, Any]) -> TokenUsage | None:
+    """Read provider-specific usage counters. Missing usage is unknown, not zero."""
     provider = provider.lower()
     try:
         if provider in {"openai", "xai"}:
-            usage = response.get("usage") or {}
+            usage = response.get("usage")
+            if not isinstance(usage, dict):
+                return None
+            if "prompt_tokens" not in usage or "completion_tokens" not in usage:
+                return None
             return TokenUsage(
-                input_tokens=int(usage.get("prompt_tokens") or 0),
-                output_tokens=int(usage.get("completion_tokens") or 0),
+                input_tokens=int(usage["prompt_tokens"]),
+                output_tokens=int(usage["completion_tokens"]),
             )
         if provider == "anthropic":
-            usage = response.get("usage") or {}
+            usage = response.get("usage")
+            if not isinstance(usage, dict):
+                return None
+            if "input_tokens" not in usage or "output_tokens" not in usage:
+                return None
             return TokenUsage(
-                input_tokens=int(usage.get("input_tokens") or 0),
-                output_tokens=int(usage.get("output_tokens") or 0),
+                input_tokens=int(usage["input_tokens"]),
+                output_tokens=int(usage["output_tokens"]),
             )
         if provider == "google":
-            usage = response.get("usageMetadata") or {}
+            usage = response.get("usageMetadata")
+            if not isinstance(usage, dict):
+                return None
+            if "promptTokenCount" not in usage or "candidatesTokenCount" not in usage:
+                return None
             return TokenUsage(
-                input_tokens=int(usage.get("promptTokenCount") or 0),
-                output_tokens=int(usage.get("candidatesTokenCount") or 0),
+                input_tokens=int(usage["promptTokenCount"]),
+                output_tokens=int(usage["candidatesTokenCount"]),
             )
     except (TypeError, ValueError):
-        return TokenUsage()
-    return TokenUsage()
+        return None
+    return None
 
 
 def extract_json_object(text: str) -> dict[str, Any] | None:
@@ -257,7 +269,10 @@ class BYOKLLMAdapter:
         """Return completion text plus token usage and estimated USD cost."""
         self._consume_call_budget(1)
         if self.config.dry_run:
-            return CompletionResult(text="[DRY-RUN] No external API call was sent.")
+            return CompletionResult(
+                text="[DRY-RUN] No external API call was sent.",
+                estimated_cost_usd=0.0,
+            )
 
         api_key = self.resolve_api_key()
         if not api_key:

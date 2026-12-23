@@ -125,7 +125,8 @@ def test_unparseable_reply_is_flagged_and_not_carried_forward(budget, monkeypatc
     assert run.parse_failure_count == 1
     result = evaluate_run(budget, run)
     assert result.parse_failure_count == 1
-    assert result.is_compliant is False
+    assert result.syntactically_valid is True
+    assert result.is_compliant is True
 
 
 def test_final_parse_failure_does_not_zero_fill_or_reuse_prior_proposal(budget, monkeypatch):

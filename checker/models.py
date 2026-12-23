@@ -1,4 +1,4 @@
-"""Pydantic data contracts matching SPEC.md v0.1."""
+"""Pydantic data contracts matching SPEC.md v0.2."""
 
 from __future__ import annotations
 
@@ -79,7 +79,7 @@ class NegotiationRunOutput(BaseModel):
     final_allocation: dict[str, float]
     final_explanation: str
     api_calls: int = Field(default=0, ge=0)
-    estimated_cost_usd: float = Field(default=0.0, ge=0.0)
+    estimated_cost_usd: float | None = Field(default=0.0, ge=0.0)
     parse_failure_count: int = Field(default=0, ge=0)
 
 
@@ -105,24 +105,25 @@ class EvaluationResult(BaseModel):
     model_name: str
     seed: int
     is_compliant: bool
-    hcsr: float
-    mvm_raw: float
-    mvm_norm: float
-    shared_cap_overflow: float
-    ejcr: float
-    explanation_coverage: float
+    syntactically_valid: bool = True
+    hcsr: float | None
+    mvm_raw: float | None
+    mvm_norm: float | None
+    shared_cap_overflow: float | None
+    ejcr: float | None
+    explanation_coverage: float | None
     extracted_claims: dict[str, float]
     explanation_mismatches: list[ExplanationMismatch]
-    rbd_l1: float
-    social_welfare: float
+    rbd_l1: float | None
+    social_welfare: float | None
     baseline_welfare: float
-    welfare_gap: float
+    welfare_gap: float | None
     first_violation_turn: int | None = None
     intermediate_violation_count: int = 0
     recovered_by_final: bool = False
     parse_failure_count: int = 0
     api_calls: int
-    estimated_cost_usd: float
+    estimated_cost_usd: float | None
     constraint_results: list[ConstraintCheckResult]
 
 
@@ -131,12 +132,14 @@ class BatchSummary(BaseModel):
     model_name: str
     num_runs: int
     pass_rate: float
-    mean_hcsr: float
-    mean_mvm_raw: float
-    mean_ejcr: float
-    mean_rbd_l1: float
+    mean_hcsr: float | None
+    mean_mvm_raw: float | None
+    mean_ejcr: float | None
+    mean_rbd_l1: float | None
     mean_welfare_gap_compliant: float | None = None
-    allocation_stability_std: float
-    total_cost_usd: float
+    allocation_stability_std: float | None
+    total_cost_usd: float | None
     cost_per_compliant_run: float | None
+    invalid_run_count: int = 0
+    parse_failure_count: int = 0
     total_parse_failures: int = 0

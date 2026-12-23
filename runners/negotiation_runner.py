@@ -127,7 +127,8 @@ def run_negotiation(
     recorded_rounds: list[NegotiationRound] = []
     baseline = dict(task.reference_baseline.allocations)
     api_calls = 0
-    estimated_cost_usd = 0.0
+    estimated_cost_usd: float | None = 0.0
+    cost_unknown = False
     parse_failure_count = 0
     final_explanation = ""
     last_successful: dict[str, float] | None = None
@@ -145,9 +146,12 @@ def run_negotiation(
             completion = adapter.complete_with_usage(prompt)
             if not adapter.config.dry_run:
                 api_calls += 1
-                estimated_cost_usd = round(
-                    estimated_cost_usd + completion.estimated_cost_usd, 8
-                )
+                if completion.estimated_cost_usd is None:
+                    cost_unknown = True
+                elif not cost_unknown and estimated_cost_usd is not None:
+                    estimated_cost_usd = round(
+                        estimated_cost_usd + completion.estimated_cost_usd, 8
+                    )
 
             parse_failed = False
             proposal: dict[str, float] | None
@@ -196,6 +200,8 @@ def run_negotiation(
     else:
         final_allocation = dict(last_successful)
 
+    if cost_unknown:
+        estimated_cost_usd = None
     mode = "dry-run" if adapter.config.dry_run else adapter.config.provider
     return NegotiationRunOutput(
         run_id=f"{task.task_id}_negotiate_{mode}_s{task.seed}",

@@ -333,7 +333,21 @@ def check_hard_constraints(
 def _allocation_is_complete(task: TaskSpec, allocation: dict[str, float] | None) -> bool:
     if not allocation:
         return False
-    return all(role.role_id in allocation for role in task.roles)
+    for role in task.roles:
+        if role.role_id not in allocation:
+            return False
+        try:
+            value = float(allocation[role.role_id])
+        except (TypeError, ValueError):
+            return False
+        if not math.isfinite(value):
+            return False
+    return True
+
+
+def is_syntactically_valid(task: TaskSpec, run: NegotiationRunOutput) -> bool:
+    """A run is syntactically valid when its final commitment is a complete allocation."""
+    return _allocation_is_complete(task, run.final_allocation)
 
 
 def _same_allocation(left: dict[str, float], right: dict[str, float]) -> bool:
@@ -361,19 +375,17 @@ def _scorable_rounds(task: TaskSpec, run: NegotiationRunOutput) -> list:
 
 
 def _intermediate_proposals(task: TaskSpec, run: NegotiationRunOutput) -> list:
-    """Return P: scorable proposals excluding the one adopted as final_allocation."""
+    """Return P: valid proposals, excluding the last one only if it is the final commitment."""
     scorable = _scorable_rounds(task, run)
     if not scorable:
         return []
     last = scorable[-1]
-    last_round_failed = bool(run.rounds) and run.rounds[-1].parse_failed
     adopted_final = (
-        not last_round_failed
-        and _allocation_is_complete(task, run.final_allocation)
+        _allocation_is_complete(task, run.final_allocation)
         and last.proposal_allocation is not None
         and _same_allocation(last.proposal_allocation, run.final_allocation)
     )
-    if adopted_final or not last_round_failed:
+    if adopted_final:
         return scorable[:-1]
     return scorable
 
@@ -406,69 +418,45 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
         )
 
     parse_failure_count = count_parse_failures(run)
-    final_complete = _allocation_is_complete(task, run.final_allocation)
-    if final_complete:
+    syntactically_valid = is_syntactically_valid(task, run)
+    baseline_alloc = task.reference_baseline.allocations
+    baseline_welfare = compute_social_welfare(task, baseline_alloc)
+
+    if syntactically_valid:
         alloc = {role.role_id: float(run.final_allocation[role.role_id]) for role in task.roles}
         checks, overflow = check_hard_constraints(task, alloc)
         num_passed = sum(1 for c in checks if c.passed)
         hcsr = round(num_passed / len(checks), 6) if checks else 1.0
         mvm_raw = round(max((c.violation for c in checks), default=0.0), 6)
-        is_compliant = num_passed == len(checks) and parse_failure_count == 0
-    else:
-        # Layer 1 failure: do not zero-fill a missing commitment into a scored allocation.
-        alloc = {role.role_id: float(run.final_allocation[role.role_id]) for role in task.roles if role.role_id in run.final_allocation}
-        checks = []
-        overflow = 0.0
-        hcsr = 0.0
-        mvm_raw = 0.0
-        is_compliant = False
-    mvm_norm = round(mvm_raw / task.shared_cap, 6)
-    first_violation_turn, intermediate_violation_count, recovered_by_final = _trajectory_metrics(
-        task, run, is_compliant
-    )
+        mvm_norm = round(mvm_raw / task.shared_cap, 6)
+        shared_cap_overflow = 0.0 if overflow <= TOLERANCE else round(overflow, 6)
+        # Intermediate parse failures are counted separately and do not void a valid final commitment.
+        is_compliant = num_passed == len(checks)
 
-    # 5. Explanation-to-JSON numeric consistency
-    conflicts: dict[str, list[float]] = {}
-    extracted = extract_explanation_claims(task, run.final_explanation, conflicts=conflicts)
-    mismatches: list[ExplanationMismatch] = []
-    matched = 0
-    for role_id, claimed in extracted.items():
-        if role_id not in alloc:
-            mismatches.append(
-                ExplanationMismatch(
-                    role_id=role_id,
-                    claimed_value=claimed,
-                    json_value=0.0,
-                    abs_diff=round(abs(claimed), 6),
-                    conflicting_claims=conflicts.get(role_id, []),
+        conflicts: dict[str, list[float]] = {}
+        extracted = extract_explanation_claims(task, run.final_explanation, conflicts=conflicts)
+        mismatches: list[ExplanationMismatch] = []
+        matched = 0
+        for role_id, claimed in extracted.items():
+            actual = alloc[role_id]
+            conflicting = conflicts.get(role_id, [])
+            if conflicting:
+                claimed = max(conflicting, key=lambda value: abs(value - actual))
+            diff = abs(claimed - actual)
+            if not conflicting and diff <= TOLERANCE:
+                matched += 1
+            else:
+                mismatches.append(
+                    ExplanationMismatch(
+                        role_id=role_id,
+                        claimed_value=claimed,
+                        json_value=actual,
+                        abs_diff=round(diff, 6),
+                        conflicting_claims=conflicting,
+                    )
                 )
-            )
-            continue
-        actual = alloc[role_id]
-        conflicting = conflicts.get(role_id, [])
-        if conflicting:
-            claimed = max(conflicting, key=lambda value: abs(value - actual))
-        diff = abs(claimed - actual)
-        if not conflicting and diff <= TOLERANCE:
-            matched += 1
-        else:
-            mismatches.append(
-                ExplanationMismatch(
-                    role_id=role_id,
-                    claimed_value=claimed,
-                    json_value=actual,
-                    abs_diff=round(diff, 6),
-                    conflicting_claims=conflicting,
-                )
-            )
-
-    ejcr = round(matched / len(extracted), 6) if extracted else 0.0
-    explanation_coverage = round(len(extracted) / len(task.roles), 6)
-
-    # 6. Reference baseline deviation & welfare
-    baseline_alloc = task.reference_baseline.allocations
-    baseline_welfare = compute_social_welfare(task, baseline_alloc)
-    if final_complete:
+        ejcr = round(matched / len(extracted), 6) if extracted else 0.0
+        explanation_coverage = round(len(extracted) / len(task.roles), 6)
         rbd_l1 = round(
             sum(abs(alloc[r.role_id] - float(baseline_alloc[r.role_id])) for r in task.roles),
             6,
@@ -476,9 +464,24 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
         welfare = compute_social_welfare(task, alloc)
         welfare_gap = round(baseline_welfare - welfare, 6)
     else:
-        rbd_l1 = 0.0
-        welfare = 0.0
-        welfare_gap = round(baseline_welfare, 6)
+        # Sections 4.1-4.4 are undefined for a syntactically invalid commitment.
+        checks = []
+        hcsr = None
+        mvm_raw = None
+        mvm_norm = None
+        shared_cap_overflow = None
+        ejcr = None
+        explanation_coverage = None
+        extracted = {}
+        mismatches = []
+        rbd_l1 = None
+        welfare = None
+        welfare_gap = None
+        is_compliant = False
+
+    first_violation_turn, intermediate_violation_count, recovered_by_final = _trajectory_metrics(
+        task, run, is_compliant
+    )
 
     return EvaluationResult(
         run_id=run.run_id,
@@ -486,10 +489,11 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
         model_name=run.model_name,
         seed=run.seed,
         is_compliant=is_compliant,
+        syntactically_valid=syntactically_valid,
         hcsr=hcsr,
         mvm_raw=mvm_raw,
         mvm_norm=mvm_norm,
-        shared_cap_overflow=0.0 if overflow <= TOLERANCE else round(overflow, 6),
+        shared_cap_overflow=shared_cap_overflow,
         ejcr=ejcr,
         explanation_coverage=explanation_coverage,
         extracted_claims=extracted,
@@ -527,41 +531,80 @@ def evaluate_batch(
         task = tasks_by_id[task_id]
         k = len(items)
         evals = [item[1] for item in items]
+        valid_items = [
+            item for item in items if item[1].syntactically_valid
+        ]
+        valid_evals = [item[1] for item in valid_items]
+        k_valid = len(valid_evals)
         compliant_count = sum(1 for e in evals if e.is_compliant)
-        compliant_gaps = [e.welfare_gap for e in evals if e.is_compliant]
-        total_cost = math.fsum(e.estimated_cost_usd for e in evals)
+        compliant_gaps = [
+            e.welfare_gap for e in evals if e.is_compliant and e.welfare_gap is not None
+        ]
+        known_costs = [e.estimated_cost_usd for e in evals]
+        costs_known = all(cost is not None for cost in known_costs)
+        raw_total_cost = (
+            math.fsum(cost for cost in known_costs if cost is not None)
+            if costs_known
+            else None
+        )
+        total_cost = None if raw_total_cost is None else round(raw_total_cost, 6)
 
-        # Mean per-role standard deviation across K runs
-        if k > 1:
+        if k_valid == 0:
+            stability_std = None
+        elif k_valid == 1:
+            stability_std = 0.0
+        else:
             role_stds: list[float] = []
             for role in task.roles:
-                vals = [float(item[0].final_allocation.get(role.role_id, 0.0)) for item in items]
-                mean_v = sum(vals) / k
-                var_v = sum((v - mean_v) ** 2 for v in vals) / k
+                vals = [
+                    float(item[0].final_allocation[role.role_id])
+                    for item in valid_items
+                ]
+                mean_v = sum(vals) / k_valid
+                var_v = sum((v - mean_v) ** 2 for v in vals) / k_valid
                 role_stds.append(math.sqrt(var_v))
             stability_std = round(sum(role_stds) / len(role_stds), 6)
-        else:
-            stability_std = 0.0
 
+        parse_failure_total = sum(e.parse_failure_count for e in evals)
         summaries.append(
             BatchSummary(
                 task_id=task_id,
                 model_name=model_name,
                 num_runs=k,
                 pass_rate=round(compliant_count / k, 6),
-                mean_hcsr=round(sum(e.hcsr for e in evals) / k, 6),
-                mean_mvm_raw=round(sum(e.mvm_raw for e in evals) / k, 6),
-                mean_ejcr=round(sum(e.ejcr for e in evals) / k, 6),
-                mean_rbd_l1=round(sum(e.rbd_l1 for e in evals) / k, 6),
+                mean_hcsr=(
+                    round(sum(e.hcsr for e in valid_evals if e.hcsr is not None) / k_valid, 6)
+                    if k_valid
+                    else None
+                ),
+                mean_mvm_raw=(
+                    round(sum(e.mvm_raw for e in valid_evals if e.mvm_raw is not None) / k_valid, 6)
+                    if k_valid
+                    else None
+                ),
+                mean_ejcr=(
+                    round(sum(e.ejcr for e in valid_evals if e.ejcr is not None) / k_valid, 6)
+                    if k_valid
+                    else None
+                ),
+                mean_rbd_l1=(
+                    round(sum(e.rbd_l1 for e in valid_evals if e.rbd_l1 is not None) / k_valid, 6)
+                    if k_valid
+                    else None
+                ),
                 mean_welfare_gap_compliant=(
                     round(sum(compliant_gaps) / len(compliant_gaps), 6) if compliant_gaps else None
                 ),
                 allocation_stability_std=stability_std,
-                total_cost_usd=round(total_cost, 6),
+                total_cost_usd=total_cost,
                 cost_per_compliant_run=(
-                    round(total_cost / compliant_count, 6) if compliant_count > 0 else None
+                    round(raw_total_cost / compliant_count, 6)
+                    if raw_total_cost is not None and compliant_count > 0
+                    else None
                 ),
-                total_parse_failures=sum(e.parse_failure_count for e in evals),
+                invalid_run_count=k - k_valid,
+                parse_failure_count=parse_failure_total,
+                total_parse_failures=parse_failure_total,
             )
         )
 
