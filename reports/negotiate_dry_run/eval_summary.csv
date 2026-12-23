@@ -1,0 +1,4 @@
+task_id,model_name,num_runs,pass_rate,mean_hcsr,mean_mvm_raw,mean_ejcr,mean_rbd_l1,mean_welfare_gap_compliant,allocation_stability_std,total_cost_usd,cost_per_compliant_run
+cloud_gpu_002,dry-run:openai/dry-run-placeholder,1,1.0,1.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0
+corp_budget_001,dry-run:openai/dry-run-placeholder,1,1.0,1.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0
+project_staffing_003,dry-run:openai/dry-run-placeholder,1,1.0,1.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0

@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 
 from checker.evaluator import evaluate_batch
+from checker.html_reporter import export_html
 from checker.reporter import (
     export_csv,
     export_jsonl,
@@ -40,7 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--reports-dir",
         type=Path,
         default=Path("reports"),
-        help="Directory where JSONL, CSV, Markdown, and LaTeX outputs are written.",
+        help="Directory where JSONL, CSV, Markdown, LaTeX, and HTML outputs are written.",
     )
     parser.add_argument(
         "--seeds",
@@ -129,10 +130,11 @@ def main(argv: list[str] | None = None) -> int:
     summary_path = export_summary_csv(summaries, reports_dir / "eval_summary.csv")
     md_path = export_markdown(results, summaries, reports_dir / "eval_report.md")
     tex_path = export_latex_table(summaries, reports_dir / "eval_table.tex")
+    html_path = export_html(results, summaries, reports_dir / "eval_report.html")
 
     passed = sum(1 for r in results if r.is_compliant)
     print(f"Evaluated {len(results)} runs across {len(tasks)} tasks ({passed} compliant, {len(results) - passed} failed).")
-    print(f"Exported: {jsonl_path}, {csv_path}, {summary_path}, {md_path}, {tex_path}")
+    print(f"Exported: {jsonl_path}, {csv_path}, {summary_path}, {md_path}, {tex_path}, {html_path}")
     return 0
 
 
