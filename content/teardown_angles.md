@@ -76,7 +76,7 @@ A cap-only validator passes this plan. The full checker reports HCSR 7/9, or abo
 - EJCR is 1/3, or about 0.333, with full explanation coverage. The prose describes a compliant plan; the JSON contains a non-compliant one.
 - The reverse also happens. The scripted overflow fixture scores EJCR 1.0 because it reports its over-budget numbers accurately. Consistency and compliance need separate checks.
 
-**The parser can be wrong too.** The v0.1 parser reads "moved from 50 to 42 kUSD" as 50 and "1,200 kUSD" as 1. Hardening is tracked in `BOARD.md` W1-05. Until then, check each reported mismatch by hand before publishing it.
+**The parser has limits too.** It currently extracts nothing from "moved from 50 to 42 kUSD" (fix tracked in `BOARD.md` W2-01). Read coverage alongside EJCR, and check each reported mismatch by hand before publishing it.
 
 **Takeaway:** Generate the human-readable numbers from the JSON. If a model must write them, compare the two before anyone approves.
 
