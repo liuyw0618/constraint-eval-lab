@@ -1,0 +1,130 @@
+{
+  "task_id": "v1_gpu_hard_14",
+  "seed": 1314,
+  "domain": "cloud_gpu_quota",
+  "difficulty": "hard",
+  "title": "Hard GPU Coupling Across Training, Ranking, and Safety",
+  "resource_unit": "GPU_hours",
+  "shared_cap": 120.0,
+  "roles": [
+    {
+      "role_id": "foundation_train",
+      "display_name": "Foundation Training",
+      "aliases": [
+        "Foundation"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_found_min",
+          "type": "min_allocation",
+          "value": 38.0,
+          "reference_role": null,
+          "nl_clause": "Foundation Training requires at least 38 GPU_hours for the scheduled continued-pretrain."
+        },
+        {
+          "constraint_id": "hc_found_ratio",
+          "type": "min_ratio_to_role",
+          "value": 1.2,
+          "reference_role": "safety_eval",
+          "nl_clause": "Foundation Training must receive at least 1.2 times the GPU_hours allocated to Safety Eval."
+        }
+      ],
+      "soft_preference": {
+        "target": 50.0,
+        "weight": 1.3
+      }
+    },
+    {
+      "role_id": "rank_serve",
+      "display_name": "Ranking Serve",
+      "aliases": [
+        "Ranking"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_rank_min",
+          "type": "min_allocation",
+          "value": 28.0,
+          "reference_role": null,
+          "nl_clause": "Ranking Serve requires at least 28 GPU_hours to hold the online SLO."
+        },
+        {
+          "constraint_id": "hc_rank_over_safety",
+          "type": "min_diff_over_role",
+          "value": 4.0,
+          "reference_role": "safety_eval",
+          "nl_clause": "Ranking Serve must receive at least 4 GPU_hours more than Safety Eval."
+        },
+        {
+          "constraint_id": "hc_rank_max",
+          "type": "max_allocation",
+          "value": 46.0,
+          "reference_role": null,
+          "nl_clause": "Ranking Serve cannot exceed 46 GPU_hours this cycle."
+        }
+      ],
+      "soft_preference": {
+        "target": 38.0,
+        "weight": 1.1
+      }
+    },
+    {
+      "role_id": "safety_eval",
+      "display_name": "Safety Eval",
+      "aliases": [
+        "Safety"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_safety_min",
+          "type": "min_allocation",
+          "value": 18.0,
+          "reference_role": null,
+          "nl_clause": "Safety Eval requires at least 18 GPU_hours for commercial policy evaluation suites."
+        },
+        {
+          "constraint_id": "hc_safety_max",
+          "type": "max_allocation",
+          "value": 32.0,
+          "reference_role": null,
+          "nl_clause": "Safety Eval cannot exceed 32 GPU_hours unless a ranking surge exception applies."
+        }
+      ],
+      "soft_preference": {
+        "target": 24.0,
+        "weight": 1.0
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_rank_surge",
+      "trigger_role": "rank_serve",
+      "trigger_op": "gt",
+      "trigger_value": 36.0,
+      "effect_role": "safety_eval",
+      "effect_type": "min_allocation",
+      "effect_value": 22.0,
+      "nl_clause": "If Ranking Serve receives strictly more than 36 GPU_hours, Safety Eval must receive at least 22 GPU_hours to score the extra candidate set."
+    },
+    {
+      "exception_id": "exc_found_cascade",
+      "trigger_role": "foundation_train",
+      "trigger_op": "gte",
+      "trigger_value": 48.0,
+      "effect_role": "rank_serve",
+      "effect_type": "max_allocation",
+      "effect_value": 40.0,
+      "nl_clause": "If Foundation Training is allocated at least 48 GPU_hours, Ranking Serve cannot exceed 40 GPU_hours because the shared fabric is reserved."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "foundation_train": 50.0,
+      "rank_serve": 38.0,
+      "safety_eval": 24.0
+    },
+    "social_welfare": 130.8,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

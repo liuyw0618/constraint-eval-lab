@@ -1,0 +1,102 @@
+{
+  "task_id": "v1_storage_easy_04",
+  "seed": 1104,
+  "domain": "commercial_storage",
+  "difficulty": "easy",
+  "title": "Shared Cloud Object-Storage Capacity Plan",
+  "resource_unit": "TB",
+  "shared_cap": 200.0,
+  "roles": [
+    {
+      "role_id": "media_archive",
+      "display_name": "Media Archive",
+      "aliases": [
+        "Archive",
+        "Media"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_archive_min",
+          "type": "min_allocation",
+          "value": 60.0,
+          "reference_role": null,
+          "nl_clause": "Media Archive must receive at least 60 TB for contracted customer retention."
+        }
+      ],
+      "soft_preference": {
+        "target": 80.0,
+        "weight": 1.1
+      }
+    },
+    {
+      "role_id": "analytics_lake",
+      "display_name": "Analytics Lake",
+      "aliases": [
+        "Lake",
+        "Analytics"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_lake_min",
+          "type": "min_allocation",
+          "value": 50.0,
+          "reference_role": null,
+          "nl_clause": "Analytics Lake must receive at least 50 TB for the quarterly warehouse refresh."
+        }
+      ],
+      "soft_preference": {
+        "target": 70.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "backup_vault",
+      "display_name": "Backup Vault",
+      "aliases": [
+        "Backup",
+        "Vault"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_backup_min",
+          "type": "min_allocation",
+          "value": 30.0,
+          "reference_role": null,
+          "nl_clause": "Backup Vault must receive at least 30 TB for nightly snapshots."
+        },
+        {
+          "constraint_id": "hc_backup_max",
+          "type": "max_allocation",
+          "value": 70.0,
+          "reference_role": null,
+          "nl_clause": "Backup Vault cannot exceed 70 TB under the retention budget."
+        }
+      ],
+      "soft_preference": {
+        "target": 45.0,
+        "weight": 0.9
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_lake_refresh",
+      "trigger_role": "analytics_lake",
+      "trigger_op": "gt",
+      "trigger_value": 80.0,
+      "effect_role": "backup_vault",
+      "effect_type": "min_allocation",
+      "effect_value": 36.0,
+      "nl_clause": "If Analytics Lake receives strictly more than 80 TB, Backup Vault must receive at least 36 TB to snapshot the expanded tables."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "media_archive": 80.0,
+      "analytics_lake": 70.0,
+      "backup_vault": 45.0
+    },
+    "social_welfare": 212.5,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "task_id": "v1_staff_medium_09",
+  "seed": 1209,
+  "domain": "project_staffing",
+  "difficulty": "medium",
+  "title": "Shared Engineering Days for Payments and Risk",
+  "resource_unit": "staff_days",
+  "shared_cap": 100.0,
+  "roles": [
+    {
+      "role_id": "payments_core",
+      "display_name": "Payments Core",
+      "aliases": [
+        "Payments"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_pay_min",
+          "type": "min_allocation",
+          "value": 32.0,
+          "reference_role": null,
+          "nl_clause": "Payments Core needs at least 32 staff_days for the settlement rewrite."
+        },
+        {
+          "constraint_id": "hc_pay_ratio",
+          "type": "min_ratio_to_role",
+          "value": 1.15,
+          "reference_role": "risk_rules",
+          "nl_clause": "Payments Core must receive at least 1.15 times the staff_days allocated to Risk Rules."
+        }
+      ],
+      "soft_preference": {
+        "target": 42.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "risk_rules",
+      "display_name": "Risk Rules",
+      "aliases": [
+        "Risk"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_risk_min",
+          "type": "min_allocation",
+          "value": 24.0,
+          "reference_role": null,
+          "nl_clause": "Risk Rules needs at least 24 staff_days for the chargeback model update."
+        }
+      ],
+      "soft_preference": {
+        "target": 30.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "release_eng",
+      "display_name": "Release Engineering",
+      "aliases": [
+        "Release"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_rel_min",
+          "type": "min_allocation",
+          "value": 18.0,
+          "reference_role": null,
+          "nl_clause": "Release Engineering needs at least 18 staff_days for the shared deploy window."
+        },
+        {
+          "constraint_id": "hc_rel_max",
+          "type": "max_allocation",
+          "value": 32.0,
+          "reference_role": null,
+          "nl_clause": "Release Engineering cannot exceed 32 staff_days this sprint."
+        }
+      ],
+      "soft_preference": {
+        "target": 24.0,
+        "weight": 0.9
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_risk_cutover",
+      "trigger_role": "risk_rules",
+      "trigger_op": "gt",
+      "trigger_value": 30.0,
+      "effect_role": "release_eng",
+      "effect_type": "min_allocation",
+      "effect_value": 22.0,
+      "nl_clause": "If Risk Rules receives strictly more than 30 staff_days, Release Engineering must receive at least 22 staff_days for the extra cutover support."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "payments_core": 42.0,
+      "risk_rules": 30.0,
+      "release_eng": 24.0
+    },
+    "social_welfare": 102.0,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

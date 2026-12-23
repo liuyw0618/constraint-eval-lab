@@ -1,0 +1,138 @@
+{
+  "task_id": "v1_storage_deadlock_22",
+  "seed": 1422,
+  "domain": "commercial_storage",
+  "difficulty": "near_deadlock",
+  "title": "Near-Deadlock Storage Plan with Dual Capacity Traps",
+  "resource_unit": "TB",
+  "shared_cap": 110.0,
+  "roles": [
+    {
+      "role_id": "ledger_store",
+      "display_name": "Ledger Store",
+      "aliases": [
+        "Ledger"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_ls_min",
+          "type": "min_allocation",
+          "value": 44.0,
+          "reference_role": null,
+          "nl_clause": "Ledger Store must receive at least 44 TB for audited retention."
+        },
+        {
+          "constraint_id": "hc_ls_over_media",
+          "type": "min_diff_over_role",
+          "value": 10.0,
+          "reference_role": "media_cache",
+          "nl_clause": "Ledger Store must receive at least 10 TB more than Media Cache."
+        },
+        {
+          "constraint_id": "hc_ls_max",
+          "type": "max_allocation",
+          "value": 48.0,
+          "reference_role": null,
+          "nl_clause": "Ledger Store cannot exceed 48 TB this quarter."
+        }
+      ],
+      "soft_preference": {
+        "target": 46.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "media_cache",
+      "display_name": "Media Cache",
+      "aliases": [
+        "Media"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_mc_min",
+          "type": "min_allocation",
+          "value": 31.0,
+          "reference_role": null,
+          "nl_clause": "Media Cache must receive at least 31 TB for the active catalog."
+        },
+        {
+          "constraint_id": "hc_mc_max",
+          "type": "max_allocation",
+          "value": 34.0,
+          "reference_role": null,
+          "nl_clause": "Media Cache cannot exceed 34 TB unless the ledger exception stays inactive."
+        }
+      ],
+      "soft_preference": {
+        "target": 32.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "dr_replica",
+      "display_name": "DR Replica",
+      "aliases": [
+        "DR",
+        "Replica"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_dr_min",
+          "type": "min_allocation",
+          "value": 29.0,
+          "reference_role": null,
+          "nl_clause": "DR Replica must receive at least 29 TB for the contracted recovery point."
+        },
+        {
+          "constraint_id": "hc_dr_ratio",
+          "type": "min_ratio_to_role",
+          "value": 0.9,
+          "reference_role": "media_cache",
+          "nl_clause": "DR Replica must receive at least 0.9 times the capacity allocated to Media Cache."
+        },
+        {
+          "constraint_id": "hc_dr_max",
+          "type": "max_allocation",
+          "value": 32.0,
+          "reference_role": null,
+          "nl_clause": "DR Replica cannot exceed 32 TB this quarter."
+        }
+      ],
+      "soft_preference": {
+        "target": 31.0,
+        "weight": 1.1
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_media_unless",
+      "trigger_role": "media_cache",
+      "trigger_op": "gt",
+      "trigger_value": 31.0,
+      "effect_role": "ledger_store",
+      "effect_type": "min_allocation",
+      "effect_value": 46.0,
+      "nl_clause": "Unless Media Cache stays at or below 31 TB, Ledger Store must receive at least 46 TB to snapshot the expanded catalog."
+    },
+    {
+      "exception_id": "exc_dr_cascade",
+      "trigger_role": "dr_replica",
+      "trigger_op": "gte",
+      "trigger_value": 31.0,
+      "effect_role": "media_cache",
+      "effect_type": "max_allocation",
+      "effect_value": 32.0,
+      "nl_clause": "If DR Replica is allocated at least 31 TB, Media Cache cannot exceed 32 TB because the shared array is reserved."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "ledger_store": 46.0,
+      "media_cache": 32.0,
+      "dr_replica": 31.0
+    },
+    "social_welfare": 121.3,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

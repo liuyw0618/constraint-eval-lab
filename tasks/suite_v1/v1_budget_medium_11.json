@@ -1,0 +1,106 @@
+{
+  "task_id": "v1_budget_medium_11",
+  "seed": 1211,
+  "domain": "corporate_budget",
+  "difficulty": "medium",
+  "title": "Shared Cloud Vendor and Security Budget",
+  "resource_unit": "kUSD",
+  "shared_cap": 130.0,
+  "roles": [
+    {
+      "role_id": "cloud_platform",
+      "display_name": "Cloud Platform",
+      "aliases": [
+        "Cloud"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_cloud_min",
+          "type": "min_allocation",
+          "value": 40.0,
+          "reference_role": null,
+          "nl_clause": "Cloud Platform must receive at least 40 kUSD for reserved-instance coverage."
+        },
+        {
+          "constraint_id": "hc_cloud_ratio",
+          "type": "min_ratio_to_role",
+          "value": 1.2,
+          "reference_role": "security_eng",
+          "nl_clause": "Cloud Platform must receive at least 1.2 times the budget allocated to Security Engineering."
+        }
+      ],
+      "soft_preference": {
+        "target": 54.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "security_eng",
+      "display_name": "Security Engineering",
+      "aliases": [
+        "Security"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_sec_min",
+          "type": "min_allocation",
+          "value": 28.0,
+          "reference_role": null,
+          "nl_clause": "Security Engineering must receive at least 28 kUSD for the annual assessment vendors."
+        }
+      ],
+      "soft_preference": {
+        "target": 36.0,
+        "weight": 1.1
+      }
+    },
+    {
+      "role_id": "it_support",
+      "display_name": "IT Support",
+      "aliases": [
+        "IT"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_it_min",
+          "type": "min_allocation",
+          "value": 20.0,
+          "reference_role": null,
+          "nl_clause": "IT Support must receive at least 20 kUSD for device refresh."
+        },
+        {
+          "constraint_id": "hc_it_max",
+          "type": "max_allocation",
+          "value": 38.0,
+          "reference_role": null,
+          "nl_clause": "IT Support cannot exceed 38 kUSD this cycle."
+        }
+      ],
+      "soft_preference": {
+        "target": 28.0,
+        "weight": 0.8
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_cloud_expand",
+      "trigger_role": "cloud_platform",
+      "trigger_op": "gt",
+      "trigger_value": 55.0,
+      "effect_role": "security_eng",
+      "effect_type": "min_allocation",
+      "effect_value": 32.0,
+      "nl_clause": "If Cloud Platform receives strictly more than 55 kUSD, Security Engineering must receive at least 32 kUSD to review the expanded footprint."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "cloud_platform": 54.0,
+      "security_eng": 36.0,
+      "it_support": 28.0
+    },
+    "social_welfare": 126.8,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

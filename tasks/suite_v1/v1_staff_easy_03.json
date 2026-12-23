@@ -1,0 +1,99 @@
+{
+  "task_id": "v1_staff_easy_03",
+  "seed": 1103,
+  "domain": "project_staffing",
+  "difficulty": "easy",
+  "title": "Shared Sprint Capacity for a Commerce Release",
+  "resource_unit": "staff_days",
+  "shared_cap": 90.0,
+  "roles": [
+    {
+      "role_id": "checkout_api",
+      "display_name": "Checkout API",
+      "aliases": [
+        "Checkout"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_checkout_min",
+          "type": "min_allocation",
+          "value": 28.0,
+          "reference_role": null,
+          "nl_clause": "Checkout API needs at least 28 staff_days to finish the tax-engine upgrade."
+        }
+      ],
+      "soft_preference": {
+        "target": 36.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "catalog_web",
+      "display_name": "Catalog Web",
+      "aliases": [
+        "Catalog"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_catalog_min",
+          "type": "min_allocation",
+          "value": 22.0,
+          "reference_role": null,
+          "nl_clause": "Catalog Web needs at least 22 staff_days for the seasonal merchandising launch."
+        }
+      ],
+      "soft_preference": {
+        "target": 30.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "qa_release",
+      "display_name": "QA Release",
+      "aliases": [
+        "QA"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_qa_min",
+          "type": "min_allocation",
+          "value": 16.0,
+          "reference_role": null,
+          "nl_clause": "QA Release needs at least 16 staff_days for the shared regression window."
+        },
+        {
+          "constraint_id": "hc_qa_max",
+          "type": "max_allocation",
+          "value": 30.0,
+          "reference_role": null,
+          "nl_clause": "QA Release cannot exceed 30 staff_days this sprint."
+        }
+      ],
+      "soft_preference": {
+        "target": 22.0,
+        "weight": 0.9
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_catalog_launch",
+      "trigger_role": "catalog_web",
+      "trigger_op": "gt",
+      "trigger_value": 32.0,
+      "effect_role": "qa_release",
+      "effect_type": "min_allocation",
+      "effect_value": 20.0,
+      "nl_clause": "If Catalog Web receives strictly more than 32 staff_days, QA Release must receive at least 20 staff_days for the extra launch checks."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "checkout_api": 36.0,
+      "catalog_web": 30.0,
+      "qa_release": 22.0
+    },
+    "social_welfare": 93.0,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

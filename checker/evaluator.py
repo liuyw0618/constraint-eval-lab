@@ -511,6 +511,9 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
         api_calls=run.api_calls,
         estimated_cost_usd=run.estimated_cost_usd,
         constraint_results=checks,
+        rounds=list(run.rounds),
+        final_allocation=dict(run.final_allocation),
+        final_explanation=run.final_explanation,
     )
 
 

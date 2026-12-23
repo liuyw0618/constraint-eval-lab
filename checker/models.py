@@ -60,6 +60,7 @@ class TaskSpec(BaseModel):
     roles: list[RoleSpec]
     conditional_exceptions: list[ConditionalException]
     reference_baseline: ReferenceBaseline
+    difficulty: str | None = None
 
 
 class NegotiationRound(BaseModel):
@@ -129,6 +130,9 @@ class EvaluationResult(BaseModel):
     api_calls: int
     estimated_cost_usd: float | None
     constraint_results: list[ConstraintCheckResult]
+    rounds: list[NegotiationRound] = Field(default_factory=list)
+    final_allocation: dict[str, float] = Field(default_factory=dict)
+    final_explanation: str = ""
 
 
 class BatchSummary(BaseModel):

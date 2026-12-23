@@ -1,0 +1,107 @@
+{
+  "task_id": "v1_budget_medium_07",
+  "seed": 1207,
+  "domain": "corporate_budget",
+  "difficulty": "medium",
+  "title": "Shared Product and Support Quarterly Budget",
+  "resource_unit": "kUSD",
+  "shared_cap": 110.0,
+  "roles": [
+    {
+      "role_id": "core_product",
+      "display_name": "Core Product",
+      "aliases": [
+        "Product"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_prod_min",
+          "type": "min_allocation",
+          "value": 36.0,
+          "reference_role": null,
+          "nl_clause": "Core Product must receive at least 36 kUSD to keep the roadmap contractors funded."
+        },
+        {
+          "constraint_id": "hc_prod_over_support",
+          "type": "min_diff_over_role",
+          "value": 4.0,
+          "reference_role": "customer_support",
+          "nl_clause": "Core Product must receive at least 4 kUSD more than Customer Support."
+        }
+      ],
+      "soft_preference": {
+        "target": 46.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "customer_support",
+      "display_name": "Customer Support",
+      "aliases": [
+        "Support"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_support_min",
+          "type": "min_allocation",
+          "value": 24.0,
+          "reference_role": null,
+          "nl_clause": "Customer Support must receive at least 24 kUSD for weekend coverage vendors."
+        },
+        {
+          "constraint_id": "hc_support_max",
+          "type": "max_allocation",
+          "value": 40.0,
+          "reference_role": null,
+          "nl_clause": "Customer Support cannot exceed 40 kUSD this quarter."
+        }
+      ],
+      "soft_preference": {
+        "target": 32.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "trust_safety",
+      "display_name": "Trust and Safety",
+      "aliases": [
+        "Trust",
+        "Safety"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_trust_min",
+          "type": "min_allocation",
+          "value": 20.0,
+          "reference_role": null,
+          "nl_clause": "Trust and Safety must receive at least 20 kUSD for review-vendor retainers."
+        }
+      ],
+      "soft_preference": {
+        "target": 28.0,
+        "weight": 1.1
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_support_peak",
+      "trigger_role": "customer_support",
+      "trigger_op": "gt",
+      "trigger_value": 30.0,
+      "effect_role": "trust_safety",
+      "effect_type": "min_allocation",
+      "effect_value": 24.0,
+      "nl_clause": "If Customer Support receives strictly more than 30 kUSD, Trust and Safety must receive at least 24 kUSD to review the extra ticket volume."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "core_product": 46.0,
+      "customer_support": 32.0,
+      "trust_safety": 28.0
+    },
+    "social_welfare": 118.0,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

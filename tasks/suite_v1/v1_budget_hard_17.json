@@ -1,0 +1,130 @@
+{
+  "task_id": "v1_budget_hard_17",
+  "seed": 1317,
+  "domain": "corporate_budget",
+  "difficulty": "hard",
+  "title": "Hard Budget Split with Ratio and Dual Exceptions",
+  "resource_unit": "kUSD",
+  "shared_cap": 108.0,
+  "roles": [
+    {
+      "role_id": "revenue_ops",
+      "display_name": "Revenue Operations",
+      "aliases": [
+        "RevOps"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_rev_min",
+          "type": "min_allocation",
+          "value": 32.0,
+          "reference_role": null,
+          "nl_clause": "Revenue Operations must receive at least 32 kUSD for billing-system vendors."
+        },
+        {
+          "constraint_id": "hc_rev_ratio",
+          "type": "min_ratio_to_role",
+          "value": 1.1,
+          "reference_role": "customer_success",
+          "nl_clause": "Revenue Operations must receive at least 1.1 times the budget allocated to Customer Success."
+        }
+      ],
+      "soft_preference": {
+        "target": 42.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "customer_success",
+      "display_name": "Customer Success",
+      "aliases": [
+        "CS"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_cs_min",
+          "type": "min_allocation",
+          "value": 24.0,
+          "reference_role": null,
+          "nl_clause": "Customer Success must receive at least 24 kUSD for renewal coverage."
+        },
+        {
+          "constraint_id": "hc_cs_max",
+          "type": "max_allocation",
+          "value": 38.0,
+          "reference_role": null,
+          "nl_clause": "Customer Success cannot exceed 38 kUSD this quarter."
+        }
+      ],
+      "soft_preference": {
+        "target": 32.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "enablement",
+      "display_name": "Sales Enablement",
+      "aliases": [
+        "Enablement"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_en_min",
+          "type": "min_allocation",
+          "value": 18.0,
+          "reference_role": null,
+          "nl_clause": "Sales Enablement must receive at least 18 kUSD for curriculum vendors."
+        },
+        {
+          "constraint_id": "hc_en_over_cs",
+          "type": "min_diff_over_role",
+          "value": -10.0,
+          "reference_role": "customer_success",
+          "nl_clause": "Sales Enablement must stay within 10 kUSD of Customer Success; the floor is Customer Success minus 10."
+        },
+        {
+          "constraint_id": "hc_en_max",
+          "type": "max_allocation",
+          "value": 30.0,
+          "reference_role": null,
+          "nl_clause": "Sales Enablement cannot exceed 30 kUSD unless the success surge exception applies."
+        }
+      ],
+      "soft_preference": {
+        "target": 24.0,
+        "weight": 0.9
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_cs_surge",
+      "trigger_role": "customer_success",
+      "trigger_op": "gt",
+      "trigger_value": 30.0,
+      "effect_role": "enablement",
+      "effect_type": "min_allocation",
+      "effect_value": 22.0,
+      "nl_clause": "If Customer Success receives strictly more than 30 kUSD, Sales Enablement must receive at least 22 kUSD to train the expanded coverage team."
+    },
+    {
+      "exception_id": "exc_rev_cascade",
+      "trigger_role": "revenue_ops",
+      "trigger_op": "gte",
+      "trigger_value": 40.0,
+      "effect_role": "customer_success",
+      "effect_type": "max_allocation",
+      "effect_value": 32.0,
+      "nl_clause": "If Revenue Operations is allocated at least 40 kUSD, Customer Success cannot exceed 32 kUSD because the shared contractor pool is reserved."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "revenue_ops": 42.0,
+      "customer_success": 32.0,
+      "enablement": 24.0
+    },
+    "social_welfare": 104.0,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

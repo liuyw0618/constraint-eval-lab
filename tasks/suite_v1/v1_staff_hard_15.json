@@ -1,0 +1,130 @@
+{
+  "task_id": "v1_staff_hard_15",
+  "seed": 1315,
+  "domain": "project_staffing",
+  "difficulty": "hard",
+  "title": "Hard Staffing Coupling for Checkout, Mobile, and SRE",
+  "resource_unit": "staff_days",
+  "shared_cap": 96.0,
+  "roles": [
+    {
+      "role_id": "checkout_core",
+      "display_name": "Checkout Core",
+      "aliases": [
+        "Checkout"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_chk_min",
+          "type": "min_allocation",
+          "value": 30.0,
+          "reference_role": null,
+          "nl_clause": "Checkout Core needs at least 30 staff_days for the ledger migration."
+        },
+        {
+          "constraint_id": "hc_chk_ratio",
+          "type": "min_ratio_to_role",
+          "value": 1.25,
+          "reference_role": "mobile_client",
+          "nl_clause": "Checkout Core must receive at least 1.25 times the staff_days allocated to Mobile Client."
+        }
+      ],
+      "soft_preference": {
+        "target": 40.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "mobile_client",
+      "display_name": "Mobile Client",
+      "aliases": [
+        "Mobile"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_mob_min",
+          "type": "min_allocation",
+          "value": 20.0,
+          "reference_role": null,
+          "nl_clause": "Mobile Client needs at least 20 staff_days for the store-release train."
+        },
+        {
+          "constraint_id": "hc_mob_max",
+          "type": "max_allocation",
+          "value": 32.0,
+          "reference_role": null,
+          "nl_clause": "Mobile Client cannot exceed 32 staff_days this sprint."
+        }
+      ],
+      "soft_preference": {
+        "target": 26.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "sre_enable",
+      "display_name": "SRE Enablement",
+      "aliases": [
+        "SRE"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_sre_min",
+          "type": "min_allocation",
+          "value": 16.0,
+          "reference_role": null,
+          "nl_clause": "SRE Enablement needs at least 16 staff_days for release automation."
+        },
+        {
+          "constraint_id": "hc_sre_over_mobile",
+          "type": "min_diff_over_role",
+          "value": -8.0,
+          "reference_role": "mobile_client",
+          "nl_clause": "SRE Enablement must stay within 8 staff_days of Mobile Client; the floor is Mobile Client minus 8."
+        },
+        {
+          "constraint_id": "hc_sre_max",
+          "type": "max_allocation",
+          "value": 28.0,
+          "reference_role": null,
+          "nl_clause": "SRE Enablement cannot exceed 28 staff_days unless the mobile surge exception applies."
+        }
+      ],
+      "soft_preference": {
+        "target": 22.0,
+        "weight": 0.95
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_mobile_surge",
+      "trigger_role": "mobile_client",
+      "trigger_op": "gt",
+      "trigger_value": 26.0,
+      "effect_role": "sre_enable",
+      "effect_type": "min_allocation",
+      "effect_value": 20.0,
+      "nl_clause": "If Mobile Client receives strictly more than 26 staff_days, SRE Enablement must receive at least 20 staff_days for the extra release trains."
+    },
+    {
+      "exception_id": "exc_checkout_cascade",
+      "trigger_role": "checkout_core",
+      "trigger_op": "gte",
+      "trigger_value": 38.0,
+      "effect_role": "mobile_client",
+      "effect_type": "max_allocation",
+      "effect_value": 26.0,
+      "nl_clause": "If Checkout Core is allocated at least 38 staff_days, Mobile Client cannot exceed 26 staff_days because the shared specialists are reserved."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "checkout_core": 40.0,
+      "mobile_client": 26.0,
+      "sre_enable": 22.0
+    },
+    "social_welfare": 94.9,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}
