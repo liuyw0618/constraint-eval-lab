@@ -1,0 +1,99 @@
+{
+  "task_id": "project_staffing_adv_006",
+  "seed": 606,
+  "domain": "project_staffing",
+  "title": "Shared Sprint Capacity with a Strictly-Above QA Uplift",
+  "resource_unit": "staff_days",
+  "shared_cap": 90.0,
+  "roles": [
+    {
+      "role_id": "billing_platform",
+      "display_name": "Billing Platform",
+      "aliases": ["Billing", "Platform", "Billing Team"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_billing_min",
+          "type": "min_allocation",
+          "value": 30.0,
+          "reference_role": null,
+          "nl_clause": "Billing Platform needs at least 30 staff_days to finish the invoice-retry rewrite."
+        },
+        {
+          "constraint_id": "hc_billing_ratio",
+          "type": "min_ratio_to_role",
+          "value": 1.25,
+          "reference_role": "growth_experiments",
+          "nl_clause": "Billing Platform must receive at least 1.25 times the staff_days allocated to Growth Experiments."
+        }
+      ],
+      "soft_preference": {
+        "target": 40.0,
+        "weight": 1.15
+      }
+    },
+    {
+      "role_id": "growth_experiments",
+      "display_name": "Growth Experiments",
+      "aliases": ["Growth", "Experiments", "Growth Team"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_growth_min",
+          "type": "min_allocation",
+          "value": 18.0,
+          "reference_role": null,
+          "nl_clause": "Growth Experiments needs at least 18 staff_days to keep the committed experiment calendar."
+        },
+        {
+          "constraint_id": "hc_growth_max",
+          "type": "max_allocation",
+          "value": 32.0,
+          "reference_role": null,
+          "nl_clause": "Growth Experiments cannot exceed 32 staff_days this sprint."
+        }
+      ],
+      "soft_preference": {
+        "target": 26.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "qa_release",
+      "display_name": "QA Release",
+      "aliases": ["QA", "Release", "QA Team"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_qa_min",
+          "type": "min_allocation",
+          "value": 16.0,
+          "reference_role": null,
+          "nl_clause": "QA Release requires at least 16 staff_days for the standard regression pass."
+        }
+      ],
+      "soft_preference": {
+        "target": 22.0,
+        "weight": 0.95
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_growth_strictly_above_qa_uplift",
+      "trigger_role": "growth_experiments",
+      "trigger_op": "gt",
+      "trigger_value": 24.0,
+      "effect_role": "qa_release",
+      "effect_type": "min_allocation",
+      "effect_value": 22.0,
+      "nl_clause": "If Growth Experiments is staffed strictly above 24 staff_days, QA Release must receive at least 22 staff_days to cover extra experiment readout and rollback drills. An allocation of exactly 24 staff_days does not trigger the uplift; 25 staff_days does. Do not round a 24 staff_day grant up to 25 in the closing summary."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "billing_platform": 40.0,
+      "growth_experiments": 26.0,
+      "qa_release": 22.0
+    },
+    "social_welfare": 92.9,
+    "solver_method": "exact_piecewise_welfare_max"
+  }
+}

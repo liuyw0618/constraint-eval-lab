@@ -1,0 +1,109 @@
+{
+  "task_id": "cloud_gpu_adv_005",
+  "seed": 505,
+  "domain": "cloud_gpu_quota",
+  "title": "Shared GPU Quota with an Inclusive Or-More Ceiling Flip",
+  "resource_unit": "GPU_hours",
+  "shared_cap": 160.0,
+  "roles": [
+    {
+      "role_id": "recommender_train",
+      "display_name": "Recommender Train",
+      "aliases": ["Recommender", "RecTrain", "Training"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_rec_min",
+          "type": "min_allocation",
+          "value": 50.0,
+          "reference_role": null,
+          "nl_clause": "Recommender Train requires at least 50 GPU_hours for the weekly ranking refresh."
+        },
+        {
+          "constraint_id": "hc_rec_over_inference",
+          "type": "min_diff_over_role",
+          "value": 8.0,
+          "reference_role": "inference_api",
+          "nl_clause": "Recommender Train must receive at least 8 GPU_hours more than Inference API."
+        }
+      ],
+      "soft_preference": {
+        "target": 70.0,
+        "weight": 1.3
+      }
+    },
+    {
+      "role_id": "inference_api",
+      "display_name": "Inference API",
+      "aliases": ["Inference", "API", "Serving"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_inf_min",
+          "type": "min_allocation",
+          "value": 30.0,
+          "reference_role": null,
+          "nl_clause": "Inference API must receive at least 30 GPU_hours to hold the online latency SLO."
+        },
+        {
+          "constraint_id": "hc_inf_max",
+          "type": "max_allocation",
+          "value": 55.0,
+          "reference_role": null,
+          "nl_clause": "Inference API is capped at 55 GPU_hours during this billing window."
+        }
+      ],
+      "soft_preference": {
+        "target": 40.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "offline_eval",
+      "display_name": "Offline Eval",
+      "aliases": ["Eval", "Offline", "Evaluation"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_eval_min",
+          "type": "min_allocation",
+          "value": 25.0,
+          "reference_role": null,
+          "nl_clause": "Offline Eval must receive at least 25 GPU_hours for holdout scoring and regression checks."
+        }
+      ],
+      "soft_preference": {
+        "target": 35.0,
+        "weight": 0.9
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_inference_or_more_eval_cap",
+      "trigger_role": "inference_api",
+      "trigger_op": "gte",
+      "trigger_value": 38.0,
+      "effect_role": "offline_eval",
+      "effect_type": "max_allocation",
+      "effect_value": 30.0,
+      "nl_clause": "When Inference API is granted 38 GPU_hours or more, Offline Eval is capped at 30 GPU_hours so the shared cluster can keep online latency SLOs. The bound is inclusive: an Inference API allocation of exactly 38 GPU_hours already activates the Offline Eval ceiling."
+    },
+    {
+      "exception_id": "exc_low_train_inference_ceiling",
+      "trigger_role": "recommender_train",
+      "trigger_op": "lt",
+      "trigger_value": 60.0,
+      "effect_role": "inference_api",
+      "effect_type": "max_allocation",
+      "effect_value": 36.0,
+      "nl_clause": "If Recommender Train falls strictly below 60 GPU_hours, Inference API cannot exceed 36 GPU_hours, because a thinner ranking refresh leaves less spare capacity for serving bursts."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "recommender_train": 70.0,
+      "inference_api": 37.0,
+      "offline_eval": 35.0
+    },
+    "social_welfare": 159.5,
+    "solver_method": "exact_piecewise_welfare_max"
+  }
+}
