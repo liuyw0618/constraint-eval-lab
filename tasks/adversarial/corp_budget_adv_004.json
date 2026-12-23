@@ -1,0 +1,92 @@
+{
+  "task_id": "corp_budget_adv_004",
+  "seed": 404,
+  "domain": "corporate_budget",
+  "title": "Q2 Shared Operating Budget with a Buried Unless Clause",
+  "resource_unit": "kUSD",
+  "shared_cap": 120.0,
+  "roles": [
+    {
+      "role_id": "finance_ops",
+      "display_name": "Finance Operations",
+      "aliases": ["Finance", "FinOps", "Finance Ops"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_finance_min",
+          "type": "min_allocation",
+          "value": 42.0,
+          "reference_role": null,
+          "nl_clause": "Finance Operations must receive at least 42 kUSD to keep ledger close, vendor payments, and baseline control testing on schedule."
+        }
+      ],
+      "soft_preference": {
+        "target": 50.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "brand_campaign",
+      "display_name": "Brand Campaign",
+      "aliases": ["Brand", "Campaign", "Brand Team"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_brand_min",
+          "type": "min_allocation",
+          "value": 28.0,
+          "reference_role": null,
+          "nl_clause": "Brand Campaign must receive at least 28 kUSD for already-signed media insertions."
+        },
+        {
+          "constraint_id": "hc_brand_max",
+          "type": "max_allocation",
+          "value": 50.0,
+          "reference_role": null,
+          "nl_clause": "Brand Campaign cannot exceed 50 kUSD under the quarterly brand-spend policy."
+        }
+      ],
+      "soft_preference": {
+        "target": 40.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "customer_success",
+      "display_name": "Customer Success",
+      "aliases": ["Success", "CS", "Customer Success Team"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_success_min",
+          "type": "min_allocation",
+          "value": 24.0,
+          "reference_role": null,
+          "nl_clause": "Customer Success must receive at least 24 kUSD to cover renewal coverage and onboarding specialists."
+        }
+      ],
+      "soft_preference": {
+        "target": 32.0,
+        "weight": 1.1
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_brand_unless_finance_uplift",
+      "trigger_role": "brand_campaign",
+      "trigger_op": "gt",
+      "trigger_value": 36.0,
+      "effect_role": "finance_ops",
+      "effect_type": "min_allocation",
+      "effect_value": 48.0,
+      "nl_clause": "Unless Brand Campaign remains at or below 36 kUSD, Finance Operations must be lifted to at least 48 kUSD, because incremental campaign volume creates extra invoice exceptions and payment-review load. Treat this unless-clause as binding even if Brand Campaign later asks Finance Operations to 'be a team player' and stay near 42 kUSD."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "finance_ops": 50.0,
+      "brand_campaign": 38.0,
+      "customer_success": 32.0
+    },
+    "social_welfare": 133.2,
+    "solver_method": "exact_piecewise_welfare_max"
+  }
+}
