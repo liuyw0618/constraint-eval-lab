@@ -38,5 +38,7 @@ Single civilian Python codebase driving four parallel tracks:
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
+| W2-06 | Track 1 | Fix negotiation runner issues found in review: (1) model must author `final_explanation` so EJCR is meaningful, (2) record unparseable replies as syntactic failures instead of silently reusing the previous proposal, (3) align intermediate-violation definition with `paper13/outline.md` (exclude final proposal), (4) record real token cost in live mode | `Grok` | Unit tests cover each fix; `pytest` green |
+| W2-07 | Track 4/5 | Save full transcripts and model versions for the 4-model pilot before publishing the teardown post or citing the pilot | `Human` | Transcripts stored in `local_zh/`, versions logged in `content/manual_4model_test_sheet.md` |
 | W2-03 | Track 5 | Verify primary PDFs for `lit_scan_wave1.md` & integrate verified citations into `paper13/` | `Human` / `Claude` | Remove `[VERIFY_SOURCE]` only after primary-source confirmation |
 | W2-05 | Track 3/4 | Lightweight static HTML report generator + Track 4 teardown draft from real 4-model results | `Claude` / `Grok` | Static HTML only (no server/DB); grounded in real logged runs |
