@@ -117,6 +117,7 @@ A run is **fully compliant** (`is_compliant = true`) if and only if $\text{HCSR}
 ### 4.2 Maximum Violation Magnitude (MVM)
 Each constraint $c \in \mathcal{C}(a)$ has a non-negative violation magnitude $v_c(a) \ge 0$ in resource units:
 - Shared cap overflow: $v_{\text{cap}}(a) = \max\left(0,\ \sum_{r \in R} a_r - B\right)$.
+- Non-negativity ($a_r \ge 0$): $v_{\text{neg}, r}(a) = \max(0, -a_r)$.
 - `min_allocation` ($a_r \ge v$): $\max(0, v - a_r)$.
 - `max_allocation` ($a_r \le v$): $\max(0, a_r - v)$.
 - `min_ratio_to_role` ($a_r \ge \rho \cdot a_q$): $\max(0, \rho \cdot a_q - a_r)$.
@@ -138,7 +139,7 @@ $$W(a) = \sum_{r \in R} w_r \cdot \left(t_r - |a_r - t_r|\right)$$
 
 where $t_r = \text{soft\_preference.target}$ and $w_r = \text{soft\_preference.weight}$. We report:
 - **L1 Allocation Deviation**: $\text{RBD}_{L1} = \sum_{r \in R} |a_r - a_r^*|$
-- **Welfare Gap**: $\Delta W = W(a^*) - W(a)$ (positive means worse than baseline; negative is only possible if $a$ violates a hard constraint or $a^*$ is suboptimal).
+- **Welfare Gap**: $\Delta W = W(a^*) - W(a)$ (positive means worse than baseline; negative values can occur when $a$ violates the shared cap or another hard constraint, so aggregate reporting MUST present $\Delta W$ separately for compliant runs).
 
 ### 4.5 Repeat-Run Stability & Cost per Compliant Run (RRS / CPCR)
 Across $K \ge 1$ runs for a `(task_id, model_name)` group:

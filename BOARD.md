@@ -6,11 +6,11 @@ Single civilian Python codebase driving four parallel tracks:
 - **Track 4**: Technical teardown posts (starting from zero-cost 4-model manual web tests) + ANAC/SCML 2027 lightweight notes *(all deadlines/rules must be verified against official pages)*.
 - **Track 5**: Standalone civilian Paper 13 (6–8 pages, targeting EXTRAAMAS 2027 or arXiv preprint first).
 
-**Owner Tags**: `AG` (Antigravity) | `Codex` | `Grok` (Grok Build / SuperGrok) | `Claude` (Claude Code / Science / Design) | `ChatGPT` (Deep Research) | `Human`
+**Owner Tags**: `AG` (Antigravity) | `Grok` (Grok Build / SuperGrok — primary Wave 2 engineering & red-team) | `Claude` (Claude Code / Science / Design — primary Wave 2 paper, review & portfolio) | `Codex` (standby / surgical patches) | `ChatGPT` (Deep Research) | `Human`
 
 ---
 
-## Done
+## Done (Wave 1 Complete & Merged to `main`)
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
@@ -18,26 +18,25 @@ Single civilian Python codebase driving four parallel tracks:
 | W1-02 | Track 1 | Repo scaffold, `pyproject.toml`, `.env.example`, `.gitignore` | `AG` | Clean Python CLI layout, `local_zh/` and `.env` gitignored |
 | W1-03 | Track 1 | 3 seeded civilian tasks + deterministic `checker/` + `mock_runner` + `llm_adapter` + CLI + `pytest` | `AG` | `pytest` passes 100%; mock CLI exports MD/CSV/LaTeX to `reports/` |
 | W1-04 | Track 4 | Zero-cost 4-model manual deadlock test sheet | `AG` | English sheet in `content/manual_4model_test_sheet.md` ready to copy |
+| W1-05 | Track 1 | Core hardening: hardened NL numeric parser, multi-seed batch runner, 64 new `pytest` cases | `Codex` | Branch `feat/codex-core` merged (`72 passed`); CSV/MD/LaTeX batch exports verified |
+| W1-07 | Track 5 | 2026 novelty scan on multi-agent negotiation, constraint-aware eval & explanation faithfulness | `ChatGPT` | English summary saved in `DISPATCH/inbox/lit_scan_wave1.md` with `[VERIFY_SOURCE]` tags |
+| W1-08 | Track 1/4 | 3 adversarial tasks in `tasks/adversarial/` + community pain points + SCML 2027 checklist | `Grok` | Branch `feat/grok-adversarial` merged; all dates/rules tagged `[VERIFY_OFFICIAL_PAGE]` |
+| W1-09 | Track 5 | Draft 6–8 page English workshop paper skeleton `paper13/outline.md` + `content/teardown_angles.md` | `Claude` | PR #1 (`docs/claude-paper13`) merged; 5 audit findings logged & SPEC 4.2/4.4 patched |
+| W1-10 | Track 3 | Draft English portfolio case study framing in `portfolio/case_study_outline.md` | `Claude` | Merged via PR #1 |
+| W1-12 | Track 1/5 | Wave 1 PR integration, compliance gate verification, and `main` push | `AG` | All 3 branches merged cleanly; `pytest` green; zero CJK or prohibited terms |
 
 ## Doing
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
-| W1-05 | Track 1 | Core hardening: multi-seed batch runner, stricter NL number parser, edge-case `pytest` coverage | `Codex` | Branch `feat/codex-core` merged; all new unit & regression tests green |
 | W1-06 | Track 4 | Run zero-cost manual deadlock test across 4 web models & log failure cases | `Human` | Comparison table filled with exact quotes, JSON outputs, and violation notes |
 
-## Review
+## Todo (Wave 2 Queue — Quota-Balanced: Grok + Claude Primary)
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
-| W1-07 | Track 5 | 2026 novelty scan on multi-agent negotiation, constraint-aware eval & explanation faithfulness | `ChatGPT` | Structured notes saved in `DISPATCH/inbox/`; unverified citations tagged `[VERIFY_SOURCE]` |
-
-## Todo
-
-| ID | Track | Task | Owner | Definition of Done (DoD) |
-| :--- | :--- | :--- | :--- | :--- |
-| W1-08 | Track 1/4 | Red-team adversarial tasks with subtle NL exception clauses + community pain-point hooks | `Grok` | Branch `feat/grok-adversarial` adds >=2 adversarial cases + `content/` hook notes |
-| W1-09 | Track 5 | Draft 6–8 page English workshop paper skeleton `paper13/outline.md` (metrics `[TBD]`, zero fabricated citations) | `Claude` | Branch `docs/claude-paper13` reviewed; matches `SPEC.md` v0.1 metrics |
-| W1-10 | Track 3 | Draft English portfolio case study framing in `portfolio/` | `Claude` | Concise README highlighting deterministic judge vs. LLM-as-a-Judge |
-| W1-11 | Track 4 | Draft lightweight ANAC/SCML 2027 rules & participation checklist in `anac_scml/` | `Grok` | Notes created with explicit `[VERIFY_OFFICIAL_PAGE]` tags for dates/rules |
-| W1-12 | Track 1/5 | Wave 1 PR integration, compliance gate verification, and Week 1 summary | `AG` | All PRs merged, `pytest` green, zero non-English or prohibited terms in repo |
+| W2-01 | Track 1 | Handle revision phrasing (`"moved from 50 to 42 kUSD"`) + compliant-only welfare gap reporting | `Grok` | Unit tests added; `reporter.py` separates compliant-only welfare gap |
+| W2-02 | Track 1 | Multi-turn private-constraint negotiation runner + trajectory drift metrics + live BYOK HTTP dispatch (`--dry-run` / `--max-calls`) | `Grok` | Per-role private prompt isolation; logs round-by-round proposals & `first_violation_turn` |
+| W2-03 | Track 5 | Verify primary PDFs for `lit_scan_wave1.md` & integrate verified citations into `paper13/` | `Human` / `Claude` | Remove `[VERIFY_SOURCE]` only after primary-source confirmation |
+| W2-04 | Track 5 | Deep code review of Wave 2 runner + draft `paper13/` Methodology & Metrics sections | `Claude` | Branch PR passes `pytest`; symbols match `SPEC.md` |
+| W2-05 | Track 3/4 | Lightweight static HTML report generator + Track 4 teardown draft from real 4-model results | `Claude` / `Grok` | Static HTML only (no server/DB); grounded in real logged runs |
