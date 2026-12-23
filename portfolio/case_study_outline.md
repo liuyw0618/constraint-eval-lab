@@ -87,17 +87,17 @@ Every evaluation also writes `eval_report.html`, a single file that opens in any
 
 1. Run the mock command above and open `/tmp/constraint-eval-demo/eval_report.html`.
 2. Start with the pass rate, 0.333, beside the mean HCSR, 0.891. The high average hides that two thirds of the runs are infeasible.
-3. Find `corp_budget_001_cap_overflow_s101`. Its EJCR is 1.000, but it fails: the explanation accurately reports an allocation that is over the cap.
-4. Scroll to the mismatch list for `corp_budget_001_sycophant_mismatch_s101`. The explanation claims 50 for Platform Engineering; the JSON says 32.
+3. Find `corp_budget_001_cap_overflow_s101`. Its EJCR is 1.000, but it fails, and the `failed_constraints` column shows `shared_cap`: the explanation accurately reports an allocation that is over the cap.
+4. Find `corp_budget_001_sycophant_mismatch_s101`. One concession broke two rules, `hc_platform_min` and `exc_budget_load_surge`. In the mismatch list below, the explanation claims 50 for Platform Engineering; the JSON says 32.
 
-**Say this up front:** the sample contains scripted runs with deliberate failures, not model results, and the page itself does not label them. It also omits which constraint failed; that detail is in `eval_results.jsonl`.
+**Say this up front:** the sample contains scripted runs with deliberate failures, not model results. The banner at the top of the page says so. The size of each individual violation is in `eval_results.jsonl`.
 
 ## Current Status
 
 | Working | Not yet done |
 | :--- | :--- |
 | Six validated tasks and all five metric groups | Validated runs with live models |
-| Role-separated negotiation runner, tested offline | Runner fixes found in review (`BOARD.md` W2-06) |
+| Role-separated negotiation runner, tested offline | Live-run fixes from the code review (`DISPATCH/inbox/w2_04_code_review.md`) |
 | Automated tests, including a repository compliance gate | Measured model results: `[TBD]` |
 | Report export in five formats, including offline HTML | Parser accuracy on hand-labeled text: `[TBD]` |
 
