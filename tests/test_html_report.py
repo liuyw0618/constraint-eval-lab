@@ -98,3 +98,42 @@ def test_mismatch_rows_are_highlighted() -> None:
     failed = next(item for item in results if item.explanation_mismatches)
     assert isinstance(failed, EvaluationResult)
     assert 'class="run mismatch"' in html
+
+
+def test_html_report_labels_scripted_mock_and_live_source_modes() -> None:
+    results, summaries = _sample_outputs()
+    mock_html = render_html_report(results, summaries)
+    assert "Data source:" in mock_html
+    assert "Scripted Mock / Dry-Run" in mock_html
+    assert "not live model evaluation scores" in mock_html
+    assert mock_html.index("Data source:") < mock_html.index("Batch Summaries")
+
+    live_results = [
+        item.model_copy(update={"model_name": "openai/demo-live"})
+        for item in results
+    ]
+    live_html = render_html_report(live_results, summaries)
+    assert "Live Model Evaluation" in live_html
+    assert "live model evaluation runs" in live_html
+    assert "Scripted Mock / Dry-Run" not in live_html
+
+
+def test_html_fail_rows_list_violated_constraint_ids() -> None:
+    results, summaries = _sample_outputs()
+    html = render_html_report(results, summaries)
+    assert "failed_constraints" in html
+
+    overflow = next(item for item in results if item.model_name == "mock-cap-overflow-v1")
+    sycophant = next(item for item in results if item.model_name == "mock-sycophant-drift-v1")
+    compliant = next(item for item in results if item.model_name == "mock-compliant-v1")
+    assert overflow.is_compliant is False
+    assert sycophant.is_compliant is False
+    assert compliant.is_compliant is True
+
+    overflow_ids = [check.constraint_id for check in overflow.constraint_results if not check.passed]
+    sycophant_ids = [check.constraint_id for check in sycophant.constraint_results if not check.passed]
+    assert "shared_cap" in overflow_ids
+    assert "hc_platform_min" in sycophant_ids
+    assert ", ".join(overflow_ids) in html
+    assert ", ".join(sycophant_ids) in html
+    assert ">none</td>" in html

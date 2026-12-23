@@ -12,9 +12,80 @@ from statistics import mean
 
 from checker.models import BatchSummary, EvaluationResult
 
+SCRIPTED_SOURCE_MODE = "Scripted Mock / Dry-Run"
+LIVE_SOURCE_MODE = "Live Model Evaluation"
+
 
 def _esc(value: object) -> str:
     return escape(str(value), quote=True)
+
+
+def _is_scripted_or_dry_run(model_name: str) -> bool:
+    name = model_name.strip().lower()
+    return (
+        name.startswith("mock-")
+        or name.startswith("dry-run:")
+        or name.startswith("reference-")
+    )
+
+
+def infer_data_source_mode(results: list[EvaluationResult]) -> str:
+    """Label whether the report comes from scripted/dry-run output or live models."""
+    if not results:
+        return SCRIPTED_SOURCE_MODE
+    kinds = {
+        "scripted" if _is_scripted_or_dry_run(item.model_name) else "live"
+        for item in results
+    }
+    if kinds == {"live"}:
+        return LIVE_SOURCE_MODE
+    if kinds == {"scripted", "live"}:
+        return f"{SCRIPTED_SOURCE_MODE} + {LIVE_SOURCE_MODE}"
+    return SCRIPTED_SOURCE_MODE
+
+
+def _source_banner(results: list[EvaluationResult]) -> str:
+    mode = infer_data_source_mode(results)
+    if mode == LIVE_SOURCE_MODE:
+        note = "These figures come from live model evaluation runs."
+        css = "source-mode live"
+    elif LIVE_SOURCE_MODE in mode:
+        note = (
+            "This report mixes scripted or dry-run rows with live model evaluation rows. "
+            "Do not treat the combined table as a single live-model scorecard."
+        )
+        css = "source-mode mixed"
+    else:
+        note = (
+            "These figures are scripted mock or dry-run outputs, "
+            "not live model evaluation scores."
+        )
+        css = "source-mode scripted"
+    return (
+        f'<p class="{css}"><strong>Data source:</strong> {_esc(mode)}. '
+        f"{_esc(note)}</p>"
+    )
+
+
+def failed_constraint_ids(result: EvaluationResult) -> list[str]:
+    """Return violated constraint IDs for a failed run, preserving checker order."""
+    failed = [
+        check.constraint_id
+        for check in result.constraint_results
+        if not check.passed
+    ]
+    if result.parse_failure_count > 0 and "parse_failure" not in failed:
+        failed.append("parse_failure")
+    return failed
+
+
+def _failed_constraints_cell(result: EvaluationResult) -> str:
+    if result.is_compliant:
+        return "none"
+    ids = failed_constraint_ids(result)
+    if not ids:
+        return "none"
+    return ", ".join(ids)
 
 
 def _fmt(value: float | None, digits: int = 3) -> str:
@@ -100,6 +171,7 @@ def _run_table(results: list[EvaluationResult]) -> str:
         "<th>intermediate_violation_count</th>"
         "<th>recovered_by_final</th>"
         "<th>parse_failure_count</th>"
+        "<th>failed_constraints</th>"
         "</tr></thead>",
         "<tbody>",
     ]
@@ -123,6 +195,7 @@ def _run_table(results: list[EvaluationResult]) -> str:
             f"<td>{result.intermediate_violation_count}</td>"
             f"<td>{_esc(recovered)}</td>"
             f"<td>{result.parse_failure_count}</td>"
+            f"<td>{_esc(_failed_constraints_cell(result))}</td>"
             "</tr>"
         )
     rows.extend(["</tbody>", "</table>"])
@@ -190,7 +263,20 @@ def render_html_report(
     }}
     p.lead {{
       color: var(--muted);
+      margin: 0 0 16px;
+    }}
+    .source-mode {{
       margin: 0 0 24px;
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff7e8;
+    }}
+    .source-mode.live {{
+      background: #e8f6ee;
+    }}
+    .source-mode.mixed {{
+      background: #fde8e6;
     }}
     .kpis {{
       display: grid;
@@ -254,6 +340,7 @@ def render_html_report(
 <body>
   <main>
     <h1>Deterministic Evaluation Report</h1>
+    {_source_banner(results)}
     <p class="lead">Civilian shared-resource allocation results from the deterministic checker. Open this file offline; no network resources are required.</p>
     {_kpi_cards(results)}
     <h2>Batch Summaries</h2>
