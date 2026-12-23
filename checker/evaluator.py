@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import re
 from collections import defaultdict
+from collections.abc import Iterator
 
 from checker.models import (
     BatchSummary,
@@ -48,50 +49,106 @@ def _check_trigger(exc: ConditionalException, allocation: dict[str, float]) -> b
     raise ValueError(f"Unsupported trigger_op: {exc.trigger_op}")
 
 
-def extract_explanation_claims(task: TaskSpec, explanation: str) -> dict[str, float]:
-    """Deterministically extract explicit per-role numeric allocations from text.
+_AMOUNT = (
+    r"(?<![\w.])(?<!\d,)(?P<sign>[+-]?)"
+    r"(?:(?P<currency>[$\u00a3\u20ac])[ \t]*)?"
+    r"(?P<number>(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)"
+    r"(?!\d|[.,]\d)"
+)
+_ROLE_FIRST = re.compile(
+    r"(?:(?:is |was |will be )?(?:allocated|assigned|given|granted|awarded)|"
+    r"(?:will )?(?:get|receive|take)s?|is|at|with|has|allocation(?: is| of)?)?[ \t]*[:=(]?",
+    re.IGNORECASE,
+)
+_AMOUNT_FIRST = re.compile(r"(?:(?:allocated|assigned) )?(?:to|for)", re.IGNORECASE)
+_RANGE_LINK = re.compile(r"[-\u2013\u2014]|to", re.IGNORECASE)
 
-    Supports both 'Role: 45 kUSD' / 'Role receives 45' and '45 kUSD to Role'.
-    """
-    claims: dict[str, float] = {}
-    if not explanation or not explanation.strip():
-        return claims
 
-    unit_escaped = re.escape(task.resource_unit)
-    num_pat = r"(\d+(?:\.\d+)?)"
-
-    for role in task.roles:
-        names = [role.display_name, role.role_id, *role.aliases]
-        # Sort longest first so specific display names match before shorter aliases
-        names = sorted({n for n in names if n}, key=len, reverse=True)
-        name_group = "|".join(re.escape(n) for n in names)
-
-        # Pattern 1: "<role> ... <number>" (within a short clause window)
-        p_after = re.compile(
-            rf"(?:^|[^A-Za-z0-9_])(?:{name_group})(?:[^A-Za-z0-9_]|$)"
-            rf"[^.;\n]{{0,36}}?"
-            rf"(?:=|:|\bis\b|\bgets?\b|\breceives?\b|\ballocated?\b|\bat\b|\bwith\b)?\s*"
-            rf"{num_pat}\s*(?:{unit_escaped})?",
-            flags=re.IGNORECASE,
-        )
-        # Pattern 2: "<number> [unit] (to|for) <role>"
-        p_before = re.compile(
-            rf"{num_pat}\s*(?:{unit_escaped})?\s*"
-            rf"(?:to|for|allocated\s+to|assigned\s+to)\s+"
-            rf"(?:{name_group})(?:[^A-Za-z0-9_]|$)",
-            flags=re.IGNORECASE,
-        )
-
-        match = p_before.search(explanation)
-        if match:
-            claims[role.role_id] = float(match.group(1))
+def _claim_tokens(
+    task: TaskSpec, explanation: str
+) -> Iterator[tuple[re.Match[str], str | float]]:
+    """Yield role IDs or amounts with their positions, keeping decimals intact."""
+    names = {
+        name.casefold(): role.role_id
+        for role in task.roles
+        for name in (role.display_name, role.role_id, *role.aliases)
+        if name
+    }
+    if not names:
+        return
+    alternatives = "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True))
+    unit = re.escape(task.resource_unit)
+    pattern = re.compile(
+        rf"(?<!\w)(?P<role>{alternatives})(?!\w)|"
+        rf"{_AMOUNT}(?:[ \t]*(?P<unit>{unit}|kUSD|USD|%))?(?!\w)",
+        re.IGNORECASE | re.ASCII,
+    )
+    for token in pattern.finditer(explanation):
+        if token["role"]:
+            yield token, names[token["role"].casefold()]
             continue
 
-        match = p_after.search(explanation)
-        if match:
-            claims[role.role_id] = float(match.group(1))
+        value = float(token["sign"] + token["number"].replace(",", ""))
+        suffix = (token["unit"] or "").lower()
+        if suffix == "%":
+            value = value * task.shared_cap / 100
+        elif task.resource_unit.lower() == "kusd":
+            if suffix == "usd" or (not suffix and token["currency"] == "$"):
+                value /= 1000
+        elif task.resource_unit.lower() == "usd" and suffix == "kusd":
+            value *= 1000
+        if math.isfinite(value):
+            yield token, value
 
-    return claims
+
+def extract_explanation_claims(
+    task: TaskSpec,
+    explanation: str,
+    *,
+    conflicts: dict[str, list[float]] | None = None,
+) -> dict[str, float]:
+    """Return the first amount per role and optionally record contradictory values.
+
+    Only adjacent role and amount tokens joined by an allocation phrase form a
+    claim. Punctuation, newlines and intervening roles cannot bridge claims.
+    """
+    if conflicts is not None:
+        conflicts.clear()
+    if not explanation:
+        return {}
+
+    mentions: dict[str, list[float]] = defaultdict(list)
+    tokens = list(_claim_tokens(task, explanation))
+    for index, (amount, value) in enumerate(tokens):
+        if isinstance(value, str):
+            continue
+
+        role_id = None
+        if index:
+            preceding, previous = tokens[index - 1]
+            link = explanation[preceding.end():amount.start()].strip(" \t")
+            if isinstance(previous, float) and _RANGE_LINK.fullmatch(link):
+                continue
+            if isinstance(previous, str) and _ROLE_FIRST.fullmatch(link):
+                role_id = previous
+
+        # Prefer explicit destinations in lists such as "45 to A, 30 to B".
+        if index + 1 < len(tokens):
+            following, destination = tokens[index + 1]
+            link = explanation[amount.end():following.start()].strip(" \t")
+            if isinstance(destination, float) and _RANGE_LINK.fullmatch(link):
+                continue
+            if isinstance(destination, str) and _AMOUNT_FIRST.fullmatch(link):
+                role_id = destination
+
+        if role_id is not None:
+            mentions[role_id].append(value)
+
+    if conflicts is not None:
+        for role_id, values in mentions.items():
+            if max(values) - min(values) > TOLERANCE:
+                conflicts[role_id] = list(dict.fromkeys(values))
+    return {role_id: values[0] for role_id, values in mentions.items()}
 
 
 def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
@@ -195,13 +252,17 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
     is_compliant = num_passed == len(checks)
 
     # 5. Explanation-to-JSON numeric consistency
-    extracted = extract_explanation_claims(task, run.final_explanation)
+    conflicts: dict[str, list[float]] = {}
+    extracted = extract_explanation_claims(task, run.final_explanation, conflicts=conflicts)
     mismatches: list[ExplanationMismatch] = []
     matched = 0
     for role_id, claimed in extracted.items():
         actual = alloc[role_id]
+        conflicting = conflicts.get(role_id, [])
+        if conflicting:
+            claimed = max(conflicting, key=lambda value: abs(value - actual))
         diff = abs(claimed - actual)
-        if diff <= TOLERANCE:
+        if not conflicting and diff <= TOLERANCE:
             matched += 1
         else:
             mismatches.append(
@@ -210,6 +271,7 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
                     claimed_value=claimed,
                     json_value=actual,
                     abs_diff=round(diff, 6),
+                    conflicting_claims=conflicting,
                 )
             )
 
@@ -270,7 +332,7 @@ def evaluate_batch(
         k = len(items)
         evals = [item[1] for item in items]
         compliant_count = sum(1 for e in evals if e.is_compliant)
-        total_cost = round(sum(e.estimated_cost_usd for e in evals), 6)
+        total_cost = math.fsum(e.estimated_cost_usd for e in evals)
 
         # Mean per-role standard deviation across K runs
         if k > 1:
@@ -295,7 +357,7 @@ def evaluate_batch(
                 mean_ejcr=round(sum(e.ejcr for e in evals) / k, 6),
                 mean_rbd_l1=round(sum(e.rbd_l1 for e in evals) / k, 6),
                 allocation_stability_std=stability_std,
-                total_cost_usd=total_cost,
+                total_cost_usd=round(total_cost, 6),
                 cost_per_compliant_run=(
                     round(total_cost / compliant_count, 6) if compliant_count > 0 else None
                 ),

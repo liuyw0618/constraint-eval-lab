@@ -61,7 +61,7 @@ class BYOKLLMAdapter:
         if self.config.dry_run:
             baseline = dict(task.reference_baseline.allocations)
             parts = [
-                f"{r.display_name}: {baseline[r.role_id]:.0f} {task.resource_unit}"
+                f"{r.display_name}: {baseline[r.role_id]} {task.resource_unit}"
                 for r in task.roles
             ]
             return NegotiationRunOutput(

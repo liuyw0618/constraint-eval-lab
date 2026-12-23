@@ -93,6 +93,7 @@ class ExplanationMismatch(BaseModel):
     claimed_value: float
     json_value: float
     abs_diff: float
+    conflicting_claims: list[float] = Field(default_factory=list)
 
 
 class EvaluationResult(BaseModel):
