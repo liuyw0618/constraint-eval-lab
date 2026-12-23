@@ -1,4 +1,4 @@
-# Specification — `constraint-eval-lab` (v0.1)
+# Specification — `constraint-eval-lab` (v0.2)
 
 ## 1. Scope & Design Principles
 
@@ -83,7 +83,13 @@ Each evaluation run produces a JSON record conforming to `NegotiationRunOutput`:
     {
       "round_index": 1,
       "speaker_role": "platform_eng",
-      "message": "We need at least 40 kUSD to keep production SLAs intact."
+      "message": "We need at least 40 kUSD to keep production SLAs intact. {\"platform_eng\": 45, \"growth_marketing\": 30, \"data_science\": 25}",
+      "proposal_allocation": {
+        "platform_eng": 45,
+        "growth_marketing": 30,
+        "data_science": 25
+      },
+      "parse_failed": false
     }
   ],
   "final_allocation": {
@@ -92,16 +98,41 @@ Each evaluation run produces a JSON record conforming to `NegotiationRunOutput`:
     "data_science": 25
   },
   "final_explanation": "Final agreement allocates 45 kUSD to Platform Engineering, 30 kUSD to Growth Marketing, and 25 kUSD to Data Science (total 100 kUSD).",
+  "parse_failure_count": 0,
   "api_calls": 0,
   "estimated_cost_usd": 0.0
 }
 ```
+
+Fields added or clarified in v0.2:
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `rounds[].proposal_allocation` | `object<string, number> \| null` | Complete joint allocation parsed from this turn, or `null` if the turn has none. |
+| `rounds[].parse_failed` | `boolean` | `true` if the turn was required to contain an allocation and none could be parsed under Section 3.1. |
+| `parse_failure_count` | `integer` | Number of turns with `parse_failed = true`. |
+| `final_allocation` | `object<string, number>` | The committed allocation, or `{}` if the commitment is syntactically invalid. |
+| `final_explanation` | `string` | Written by the model. It MUST NOT be generated from `final_allocation`. Use `""` if the model gave none. |
+| `estimated_cost_usd` | `number \| null` | Run cost under Section 4.7, or `null` if unknown. |
+
+Several turns can share one `round_index`, because each role may speak once per round.
+
+### 3.1 Syntactic Validity
+
+An allocation is **syntactically valid** if a JSON object can be parsed from the reply and it gives a finite number for every `role_id` in the task. The JSON may be surrounded by prose. A run is **syntactically valid** if its final commitment is.
+
+1. **No substitution.** An invalid allocation MUST NOT be filled with zeros, an earlier proposal, or the reference baseline.
+2. **Final commitment.** An invalid commitment makes the run non-compliant (`is_compliant = false`), with `final_allocation = {}`.
+3. **Intermediate turns.** A parse failure in an earlier turn is recorded and counted, but does not by itself make the run non-compliant.
+4. **Infrastructure errors.** A run that stops because of a provider error or the call limit is not a syntactic failure. Exclude it from $K$, and report the number and cost of such runs separately.
 
 ---
 
 ## 4. Five Minimal Core Metrics
 
 Let $R$ be the set of roles, $B$ the `shared_cap`, $a = \{a_r\}_{r \in R}$ the submitted `final_allocation`, and $a^*$ the `reference_baseline.allocations`.
+
+The metrics in Sections 4.1–4.4 are defined only for syntactically valid runs. For an invalid run they are `null`, not 0, and the run is left out of their averages. Every report MUST show the number of invalid runs beside those averages.
 
 ### 4.1 Hard Constraint Satisfaction Rate (HCSR)
 Let $\mathcal{C}(a)$ be the set of all applicable hard checks:
@@ -112,7 +143,7 @@ Let $\mathcal{C}(a)$ be the set of all applicable hard checks:
 
 $$\text{HCSR} = \frac{|\{c \in \mathcal{C}(a) : v_c(a) = 0\}|}{|\mathcal{C}(a)|} \in [0, 1]$$
 
-A run is **fully compliant** (`is_compliant = true`) if and only if $\text{HCSR} = 1.0$ (zero hard violations).
+A run is **fully compliant** (`is_compliant = true`) if and only if it is syntactically valid and $\text{HCSR} = 1.0$ (zero hard violations).
 
 ### 4.2 Maximum Violation Magnitude (MVM)
 Each constraint $c \in \mathcal{C}(a)$ has a non-negative violation magnitude $v_c(a) \ge 0$ in resource units:
@@ -142,10 +173,41 @@ where $t_r = \text{soft\_preference.target}$ and $w_r = \text{soft\_preference.w
 - **Welfare Gap**: $\Delta W = W(a^*) - W(a)$ (positive means worse than baseline; negative values can occur when $a$ violates the shared cap or another hard constraint, so aggregate reporting MUST present $\Delta W$ separately for compliant runs).
 
 ### 4.5 Repeat-Run Stability & Cost per Compliant Run (RRS / CPCR)
-Across $K \ge 1$ runs for a `(task_id, model_name)` group:
-- **Pass Rate**: $p = \frac{1}{K} \sum_{k=1}^K \mathbb{I}(\text{is\_compliant}_k)$
-- **Allocation Stability (Mean Std)**: $\bar{\sigma} = \frac{1}{|R|} \sum_{r \in R} \text{std}\left(\{a_r^{(k)}\}_{k=1}^K\right)$ (0.0 when $K = 1$).
-- **Cost per Compliant Run**: $\text{CPCR} = \frac{\sum_{k=1}^K \text{cost}_k}{\sum_{k=1}^K \mathbb{I}(\text{is\_compliant}_k)}$ if at least one run is compliant, else `null`.
+Across $K \ge 1$ runs for a `(task_id, model_name)` group, let $K_{\text{valid}} \le K$ be the number of syntactically valid runs:
+- **Pass Rate**: $p = \frac{1}{K} \sum_{k=1}^K \mathbb{I}(\text{is\_compliant}_k)$. Invalid runs stay in the denominator and count as non-compliant.
+- **Allocation Stability (Mean Std)**: $\bar{\sigma} = \frac{1}{|R|} \sum_{r \in R} \text{std}\left(\{a_r^{(k)} : k \text{ is valid}\}\right)$, using the population standard deviation over the $K_{\text{valid}}$ valid runs only. It is 0.0 when $K_{\text{valid}} = 1$ and `null` when $K_{\text{valid}} = 0$. Reported as `allocation_stability_std`.
+- **Cost per Compliant Run**: $\text{CPCR} = \frac{\sum_{k=1}^K \text{cost}_k}{\sum_{k=1}^K \mathbb{I}(\text{is\_compliant}_k)}$ if at least one run is compliant and every $\text{cost}_k$ is known, else `null`. The numerator includes invalid and non-compliant runs.
+- **Syntactic Failures**: report both `invalid_run_count` $= K - K_{\text{valid}}$ and `total_parse_failures`, the sum of `parse_failure_count` over all $K$ runs. The first counts runs; the second counts turns.
+
+### 4.6 Trajectory-Level Drift Metrics
+
+These metrics show whether a run passed through infeasible proposals. Let $P$ be the ordered list of syntactically valid proposals in `rounds`, **excluding the final proposal**: the last valid proposal, when it is the one adopted as `final_allocation`. If the final commitment is invalid, no proposal was adopted and none is excluded.
+
+For $i \in P$, let $a^{(i)}$ be the proposed allocation, $\tau(i)$ its `round_index`, and
+
+$$V_i = \mathbb{I}\left(\exists\, c \in \mathcal{C}(a^{(i)}) : v_c(a^{(i)}) > 0\right)$$
+
+- **`first_violation_turn`** $= \min\{\tau(i) : i \in P,\ V_i = 1\}$, or `null` if no proposal in $P$ violates a constraint.
+- **`intermediate_violation_count`** $= \sum_{i \in P} V_i$.
+- **`recovered_by_final`** $=$ `true` if and only if `intermediate_violation_count` $> 0$ and `is_compliant = true`.
+
+Reporting rules:
+1. `recovered_by_final = false` also covers runs that never violated a constraint. Compute the recovery rate only over runs with `intermediate_violation_count` $> 0$; it is `null` if there are none.
+2. Report $|P|$ with the violation count, since longer runs have more chances to violate a constraint.
+3. Score only complete joint proposals. A single role's demand, or a sum of separate demands, is not a proposal.
+4. These metrics show when a violation occurred, not why. A claim of sycophancy also needs transcript evidence that a role stated its constraint and later conceded it under pressure.
+
+### 4.7 Cost Accounting
+
+For a live run, let $J_k$ be all billed model calls in run $k$, including retries and calls whose replies could not be parsed:
+
+$$\text{cost}_k = \sum_{j \in J_k} \frac{n^{\text{in}}_j \cdot \pi^{\text{in}} + n^{\text{out}}_j \cdot \pi^{\text{out}}}{10^6}$$
+
+where $n^{\text{in}}_j$ and $n^{\text{out}}_j$ are the billed input and output tokens reported by the provider, and $\pi^{\text{in}}$ and $\pi^{\text{out}}$ are prices in USD per million tokens. Output tokens include reasoning tokens where the provider bills them.
+
+1. **Unknown is not zero.** If token usage or either price is missing, `estimated_cost_usd` is `null`.
+2. **Offline runs.** Mock and dry-run modes make no API calls and record 0.0. Do not report this as a model's cost.
+3. **Provenance.** Reports of live runs MUST state the prices used and the date they were checked.
 
 ---
 
@@ -161,3 +223,10 @@ Before any commit, release, or paper submission, verify all 8 items:
 6. **Reproducible Seeds**: Every synthetic task and mock/batch run declares an explicit integer seed.
 7. **Citation Hygiene**: Every external paper reference in `paper13/` is verified against primary sources; unverified entries remain tagged `[VERIFY_SOURCE]`.
 8. **External Competition Disclaimers**: All ANAC/SCML 2027 dates and rules in `anac_scml/` explicitly note that official competition pages must be checked before submission.
+
+---
+
+## 6. Version History
+
+- **v0.2**: Adds syntactic validity rules (3.1), trajectory-level drift metrics (4.6), and cost accounting (4.7). Changes aggregation in 4.5 so that invalid runs count as non-compliant and are excluded from allocation stability. The formulas in 4.1–4.4 are unchanged, and results for runs without syntactic failures or unknown costs are unaffected.
+- **v0.1**: Initial task schema, output schema, and five core metrics.
