@@ -33,12 +33,13 @@ Single civilian Python codebase driving four parallel tracks:
 | W2-08 | Track 1/3 | Label scripted mock vs. live runs on static HTML report & display failed constraint IDs per failed row | `Grok` | Merged via `feat/grok-html-polish` (`f57ab0d`); `105 passed` |
 | W2-04b | Track 5 | Draft `SPEC.md` v0.2 additions (trajectory metrics, syntactic-failure & cost-accounting rules) | `Claude` | Merged via `docs/claude-spec-v02` |
 | W2-09 | Track 1 | Align `checker/`, `runners/`, and reporters strictly to `SPEC.md` v0.2 (6 discrepancies fixed) | `Grok` | Merged via `feat/grok-spec-v02-align` (`e4aa50f`); `111 passed` |
+| W2-04c | Track 5 | Full one-pass code review of merged `W2-09` against `SPEC.md` v0.2 & `paper13/sections/03_methodology_and_metrics.md` | `Claude` | Merged via PR #4; checker verified 100% v0.2 compliant; 4 live-run blockers logged in `DISPATCH/inbox/w2_04_code_review.md` |
 
 ## Doing
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
-| W2-04c | Track 5 | Full one-pass code review of merged `W2-09` against `SPEC.md` v0.2 & `paper13/sections/03_methodology_and_metrics.md` | `Claude` | Review complete; zero spec-vs-code drift; drafting notes cleaned |
+| W2-10 | Track 1 | Pre-live hardening from `DISPATCH/inbox/w2_04_code_review.md` (4 critical live-run bugs + negotiation protocol upgrade pending human sign-off) | `Grok` | Partial report checkpointing, robust JSON extraction, full BYOK prompt, Gemini reasoning-token cost, plus confirmed acceptance/message-sharing protocol |
 
 ## Todo (Wave 2 Queue — Quota-Balanced: Grok + Claude Primary)
 
