@@ -91,13 +91,13 @@ def test_negotiation_runner_records_snapshots_without_leaking_constraints(budget
         BYOKAdapterConfig(provider="openai", model_name="test", dry_run=True, max_calls=20)
     )
     captured: list[str] = []
-    original = adapter.complete
+    original = adapter.complete_with_usage
 
-    def _capture(prompt: str) -> str:
+    def _capture(prompt: str):
         captured.append(prompt)
         return original(prompt)
 
-    adapter.complete = _capture  # type: ignore[method-assign]
+    adapter.complete_with_usage = _capture  # type: ignore[method-assign]
     run = run_negotiation(budget, adapter, rounds=2)
     assert len(run.rounds) == 2 * len(budget.roles)
     assert all(round_.proposal_allocation for round_ in run.rounds)

@@ -38,6 +38,7 @@ def export_csv(results: list[EvaluationResult], output_path: Path) -> Path:
         "first_violation_turn",
         "intermediate_violation_count",
         "recovered_by_final",
+        "parse_failure_count",
         "api_calls",
         "estimated_cost_usd",
     ]
@@ -81,8 +82,8 @@ def export_markdown(
         "",
         "## Per-Run Results",
         "",
-        "| Run ID | Task | Model | Compliant | HCSR | MVM (raw) | Cap Overflow | EJCR | RBD (L1) | Welfare Gap | First Violation Turn | Intermediate Violations | Recovered |",
-        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Run ID | Task | Model | Compliant | HCSR | MVM (raw) | Cap Overflow | EJCR | RBD (L1) | Welfare Gap | First Violation Turn | Intermediate Violations | Recovered | Parse Failures |",
+        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for r in results:
         status = "PASS" if r.is_compliant else "FAIL"
@@ -92,7 +93,8 @@ def export_markdown(
             f"| `{r.run_id}` | `{r.task_id}` | `{r.model_name}` | {status} "
             f"| {r.hcsr:.3f} | {r.mvm_raw:.2f} | {r.shared_cap_overflow:.2f} "
             f"| {r.ejcr:.3f} | {r.rbd_l1:.2f} | {r.welfare_gap:.2f} "
-            f"| {first_turn} | {r.intermediate_violation_count} | {recovered} |"
+            f"| {first_turn} | {r.intermediate_violation_count} | {recovered} "
+            f"| {r.parse_failure_count} |"
         )
 
     lines.extend(
@@ -102,8 +104,8 @@ def export_markdown(
             "",
             "Compliant-only welfare gap excludes failed runs so shared-cap overflow cannot pull the aggregate negative.",
             "",
-            "| Task | Model | Runs | Pass Rate | Mean HCSR | Mean MVM | Mean EJCR | Mean RBD (L1) | Stability (Std) | CPCR (USD) | Compliant Welfare Gap |",
-            "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+            "| Task | Model | Runs | Pass Rate | Mean HCSR | Mean MVM | Mean EJCR | Mean RBD (L1) | Stability (Std) | CPCR (USD) | Compliant Welfare Gap | Parse Failures |",
+            "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
         ]
     )
     for s in summaries:
@@ -111,7 +113,7 @@ def export_markdown(
             f"| `{s.task_id}` | `{s.model_name}` | {s.num_runs} | {s.pass_rate:.3f} "
             f"| {s.mean_hcsr:.3f} | {s.mean_mvm_raw:.2f} | {s.mean_ejcr:.3f} "
             f"| {s.mean_rbd_l1:.2f} | {s.allocation_stability_std:.6f} | {_format_cpcr(s)} "
-            f"| {_format_compliant_gap(s)} |"
+            f"| {_format_compliant_gap(s)} | {s.total_parse_failures} |"
         )
 
     output_path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")

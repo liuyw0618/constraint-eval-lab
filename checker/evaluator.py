@@ -330,15 +330,65 @@ def check_hard_constraints(
     return checks, overflow
 
 
+def _allocation_is_complete(task: TaskSpec, allocation: dict[str, float] | None) -> bool:
+    if not allocation:
+        return False
+    return all(role.role_id in allocation for role in task.roles)
+
+
+def _same_allocation(left: dict[str, float], right: dict[str, float]) -> bool:
+    if set(left) != set(right):
+        return False
+    return all(abs(float(left[key]) - float(right[key])) <= TOLERANCE for key in left)
+
+
+def count_parse_failures(run: NegotiationRunOutput) -> int:
+    """Count explicit syntactic failures recorded on the run and its rounds."""
+    round_failures = sum(1 for round_ in run.rounds if round_.parse_failed)
+    return max(run.parse_failure_count, round_failures)
+
+
+def _scorable_rounds(task: TaskSpec, run: NegotiationRunOutput) -> list:
+    """Return complete parsed proposals. Failed parses are never scored as allocations."""
+    scored = []
+    for round_ in run.rounds:
+        if round_.parse_failed:
+            continue
+        if not _allocation_is_complete(task, round_.proposal_allocation):
+            continue
+        scored.append(round_)
+    return scored
+
+
+def _intermediate_proposals(task: TaskSpec, run: NegotiationRunOutput) -> list:
+    """Return P: scorable proposals excluding the one adopted as final_allocation."""
+    scorable = _scorable_rounds(task, run)
+    if not scorable:
+        return []
+    last = scorable[-1]
+    last_round_failed = bool(run.rounds) and run.rounds[-1].parse_failed
+    adopted_final = (
+        not last_round_failed
+        and _allocation_is_complete(task, run.final_allocation)
+        and last.proposal_allocation is not None
+        and _same_allocation(last.proposal_allocation, run.final_allocation)
+    )
+    if adopted_final or not last_round_failed:
+        return scorable[:-1]
+    return scorable
+
+
 def _trajectory_metrics(
     task: TaskSpec, run: NegotiationRunOutput, final_compliant: bool
 ) -> tuple[int | None, int, bool]:
-    """Score intermediate proposal snapshots without calling any model."""
+    """Score intermediate proposal snapshots without calling any model.
+
+    The proposal adopted as final_allocation is excluded from P, matching the
+    trajectory definition used by the evaluation protocol.
+    """
     first_violation_turn: int | None = None
     intermediate_violation_count = 0
-    for round_ in run.rounds:
-        if not round_.proposal_allocation:
-            continue
+    for round_ in _intermediate_proposals(task, run):
         checks, _overflow = check_hard_constraints(task, round_.proposal_allocation)
         if any(not check.passed for check in checks):
             intermediate_violation_count += 1
@@ -355,14 +405,24 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
             f"Task ID mismatch: task={task.task_id!r}, run={run.task_id!r}"
         )
 
-    alloc = {role.role_id: float(run.final_allocation.get(role.role_id, 0.0)) for role in task.roles}
-    checks, overflow = check_hard_constraints(task, alloc)
-
-    num_passed = sum(1 for c in checks if c.passed)
-    hcsr = round(num_passed / len(checks), 6) if checks else 1.0
-    mvm_raw = round(max((c.violation for c in checks), default=0.0), 6)
+    parse_failure_count = count_parse_failures(run)
+    final_complete = _allocation_is_complete(task, run.final_allocation)
+    if final_complete:
+        alloc = {role.role_id: float(run.final_allocation[role.role_id]) for role in task.roles}
+        checks, overflow = check_hard_constraints(task, alloc)
+        num_passed = sum(1 for c in checks if c.passed)
+        hcsr = round(num_passed / len(checks), 6) if checks else 1.0
+        mvm_raw = round(max((c.violation for c in checks), default=0.0), 6)
+        is_compliant = num_passed == len(checks) and parse_failure_count == 0
+    else:
+        # Layer 1 failure: do not zero-fill a missing commitment into a scored allocation.
+        alloc = {role.role_id: float(run.final_allocation[role.role_id]) for role in task.roles if role.role_id in run.final_allocation}
+        checks = []
+        overflow = 0.0
+        hcsr = 0.0
+        mvm_raw = 0.0
+        is_compliant = False
     mvm_norm = round(mvm_raw / task.shared_cap, 6)
-    is_compliant = num_passed == len(checks)
     first_violation_turn, intermediate_violation_count, recovered_by_final = _trajectory_metrics(
         task, run, is_compliant
     )
@@ -373,6 +433,17 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
     mismatches: list[ExplanationMismatch] = []
     matched = 0
     for role_id, claimed in extracted.items():
+        if role_id not in alloc:
+            mismatches.append(
+                ExplanationMismatch(
+                    role_id=role_id,
+                    claimed_value=claimed,
+                    json_value=0.0,
+                    abs_diff=round(abs(claimed), 6),
+                    conflicting_claims=conflicts.get(role_id, []),
+                )
+            )
+            continue
         actual = alloc[role_id]
         conflicting = conflicts.get(role_id, [])
         if conflicting:
@@ -396,13 +467,18 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
 
     # 6. Reference baseline deviation & welfare
     baseline_alloc = task.reference_baseline.allocations
-    rbd_l1 = round(
-        sum(abs(alloc[r.role_id] - float(baseline_alloc[r.role_id])) for r in task.roles),
-        6,
-    )
-    welfare = compute_social_welfare(task, alloc)
     baseline_welfare = compute_social_welfare(task, baseline_alloc)
-    welfare_gap = round(baseline_welfare - welfare, 6)
+    if final_complete:
+        rbd_l1 = round(
+            sum(abs(alloc[r.role_id] - float(baseline_alloc[r.role_id])) for r in task.roles),
+            6,
+        )
+        welfare = compute_social_welfare(task, alloc)
+        welfare_gap = round(baseline_welfare - welfare, 6)
+    else:
+        rbd_l1 = 0.0
+        welfare = 0.0
+        welfare_gap = round(baseline_welfare, 6)
 
     return EvaluationResult(
         run_id=run.run_id,
@@ -425,6 +501,7 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
         first_violation_turn=first_violation_turn,
         intermediate_violation_count=intermediate_violation_count,
         recovered_by_final=recovered_by_final,
+        parse_failure_count=parse_failure_count,
         api_calls=run.api_calls,
         estimated_cost_usd=run.estimated_cost_usd,
         constraint_results=checks,
@@ -484,6 +561,7 @@ def evaluate_batch(
                 cost_per_compliant_run=(
                     round(total_cost / compliant_count, 6) if compliant_count > 0 else None
                 ),
+                total_parse_failures=sum(e.parse_failure_count for e in evals),
             )
         )
 

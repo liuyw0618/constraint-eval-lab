@@ -67,6 +67,7 @@ class NegotiationRound(BaseModel):
     speaker_role: str
     message: str
     proposal_allocation: dict[str, float] | None = None
+    parse_failed: bool = False
 
 
 class NegotiationRunOutput(BaseModel):
@@ -79,6 +80,7 @@ class NegotiationRunOutput(BaseModel):
     final_explanation: str
     api_calls: int = Field(default=0, ge=0)
     estimated_cost_usd: float = Field(default=0.0, ge=0.0)
+    parse_failure_count: int = Field(default=0, ge=0)
 
 
 class ConstraintCheckResult(BaseModel):
@@ -118,6 +120,7 @@ class EvaluationResult(BaseModel):
     first_violation_turn: int | None = None
     intermediate_violation_count: int = 0
     recovered_by_final: bool = False
+    parse_failure_count: int = 0
     api_calls: int
     estimated_cost_usd: float
     constraint_results: list[ConstraintCheckResult]
@@ -136,3 +139,4 @@ class BatchSummary(BaseModel):
     allocation_stability_std: float
     total_cost_usd: float
     cost_per_compliant_run: float | None
+    total_parse_failures: int = 0

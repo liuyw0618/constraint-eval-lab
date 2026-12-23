@@ -2,12 +2,13 @@
 
 API keys are read exclusively from environment variables and never hardcoded.
 Live HTTP dispatch stays off unless dry-run is explicitly disabled and a key
-is present.
+is present. Token prices are read from configuration or environment variables.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import os
 import urllib.error
 import urllib.request
@@ -24,6 +25,9 @@ PROVIDER_ENV_VARS: dict[str, str] = {
     "xai": "XAI_API_KEY",
 }
 
+INPUT_COST_ENV = "EVAL_INPUT_COST_PER_1M"
+OUTPUT_COST_ENV = "EVAL_OUTPUT_COST_PER_1M"
+
 HttpTransport = Callable[[str, dict[str, str], dict[str, Any]], dict[str, Any]]
 
 
@@ -33,6 +37,19 @@ class BudgetLimitExceededError(RuntimeError):
 
 class MissingAPIKeyError(RuntimeError):
     """Raised when live dispatch is requested without an environment API key."""
+
+
+@dataclass(frozen=True)
+class TokenUsage:
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+@dataclass(frozen=True)
+class CompletionResult:
+    text: str
+    usage: TokenUsage = field(default_factory=TokenUsage)
+    estimated_cost_usd: float = 0.0
 
 
 def default_http_transport(
@@ -56,12 +73,155 @@ def default_http_transport(
     return parsed
 
 
+def _optional_non_negative_float(raw: str | None) -> float | None:
+    if raw is None:
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    value = float(text)
+    if not math.isfinite(value) or value < 0.0:
+        raise ValueError(f"Token price must be a finite non-negative number, got {raw!r}.")
+    return value
+
+
+def load_token_prices_per_million(
+    input_cost_per_1m: float | None = None,
+    output_cost_per_1m: float | None = None,
+) -> tuple[float | None, float | None]:
+    """Resolve USD prices per million tokens from config, then environment."""
+    resolved_input = (
+        input_cost_per_1m
+        if input_cost_per_1m is not None
+        else _optional_non_negative_float(os.environ.get(INPUT_COST_ENV))
+    )
+    resolved_output = (
+        output_cost_per_1m
+        if output_cost_per_1m is not None
+        else _optional_non_negative_float(os.environ.get(OUTPUT_COST_ENV))
+    )
+    return resolved_input, resolved_output
+
+
+def estimate_token_cost_usd(
+    usage: TokenUsage,
+    *,
+    input_cost_per_1m: float | None = None,
+    output_cost_per_1m: float | None = None,
+) -> float:
+    """Convert recorded token usage into USD using configured per-million prices."""
+    resolved_input, resolved_output = load_token_prices_per_million(
+        input_cost_per_1m, output_cost_per_1m
+    )
+    if resolved_input is None and resolved_output is None:
+        return 0.0
+    input_price = 0.0 if resolved_input is None else resolved_input
+    output_price = 0.0 if resolved_output is None else resolved_output
+    cost = (usage.input_tokens / 1_000_000.0) * input_price + (
+        usage.output_tokens / 1_000_000.0
+    ) * output_price
+    return round(cost, 8)
+
+
+def extract_token_usage(provider: str, response: dict[str, Any]) -> TokenUsage:
+    """Read provider-specific usage counters. Missing usage stays at zero."""
+    provider = provider.lower()
+    try:
+        if provider in {"openai", "xai"}:
+            usage = response.get("usage") or {}
+            return TokenUsage(
+                input_tokens=int(usage.get("prompt_tokens") or 0),
+                output_tokens=int(usage.get("completion_tokens") or 0),
+            )
+        if provider == "anthropic":
+            usage = response.get("usage") or {}
+            return TokenUsage(
+                input_tokens=int(usage.get("input_tokens") or 0),
+                output_tokens=int(usage.get("output_tokens") or 0),
+            )
+        if provider == "google":
+            usage = response.get("usageMetadata") or {}
+            return TokenUsage(
+                input_tokens=int(usage.get("promptTokenCount") or 0),
+                output_tokens=int(usage.get("candidatesTokenCount") or 0),
+            )
+    except (TypeError, ValueError):
+        return TokenUsage()
+    return TokenUsage()
+
+
+def extract_json_object(text: str) -> dict[str, Any] | None:
+    """Parse a JSON object from a model reply, including a surrounding prose wrapper."""
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        start = text.find("{")
+        end = text.rfind("}")
+        if start < 0 or end <= start:
+            return None
+        try:
+            parsed = json.loads(text[start : end + 1])
+        except json.JSONDecodeError:
+            return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def parse_complete_allocation(task: TaskSpec, payload: dict[str, Any]) -> dict[str, float] | None:
+    """Return a finite allocation for every role, or None on schema failure."""
+    source = payload.get("allocation") if isinstance(payload.get("allocation"), dict) else payload
+    if not isinstance(source, dict):
+        return None
+    allocation: dict[str, float] = {}
+    for role in task.roles:
+        if role.role_id not in source:
+            return None
+        try:
+            value = float(source[role.role_id])
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(value):
+            return None
+        allocation[role.role_id] = value
+    return allocation
+
+
+def extract_model_explanation(text: str) -> str:
+    """Return the model-authored explanation. Never rebuild it from allocation JSON."""
+    payload = extract_json_object(text)
+    if payload is not None:
+        claimed = payload.get("final_explanation")
+        if isinstance(claimed, str) and claimed.strip():
+            return claimed.strip()
+        start = text.find("{")
+        end = text.rfind("}")
+        remainder = (text[:start] + text[end + 1 :]).strip() if start >= 0 and end > start else ""
+        if remainder:
+            return remainder
+        return ""
+    return text.strip()
+
+
+def dry_run_single_shot_explanation(task: TaskSpec) -> str:
+    """Independent dry-run closing statement used by single-shot BYOK mode."""
+    baseline = task.reference_baseline.allocations
+    sentences = [
+        "This dry-run closing statement is a simulated model reply, not a reconstruction of the allocation object."
+    ]
+    for role in task.roles:
+        sentences.append(
+            f"{role.display_name} is allocated {baseline[role.role_id]} {task.resource_unit}."
+        )
+    return " ".join(sentences)
+
+
 @dataclass
 class BYOKAdapterConfig:
     provider: str = "openai"
     model_name: str = "dry-run-placeholder"
     dry_run: bool = True
     max_calls: int = 5
+    input_cost_per_1m: float | None = None
+    output_cost_per_1m: float | None = None
 
 
 @dataclass
@@ -91,9 +251,13 @@ class BYOKLLMAdapter:
 
     def complete(self, prompt: str) -> str:
         """Return a model completion. Dry-run never opens a network connection."""
+        return self.complete_with_usage(prompt).text
+
+    def complete_with_usage(self, prompt: str) -> CompletionResult:
+        """Return completion text plus token usage and estimated USD cost."""
         self._consume_call_budget(1)
         if self.config.dry_run:
-            return "[DRY-RUN] No external API call was sent."
+            return CompletionResult(text="[DRY-RUN] No external API call was sent.")
 
         api_key = self.resolve_api_key()
         if not api_key:
@@ -104,7 +268,17 @@ class BYOKLLMAdapter:
             )
         url, headers, payload = self._build_request(prompt, api_key)
         response = self.transport(url, headers, payload)
-        return self._extract_text(response)
+        usage = extract_token_usage(self.config.provider, response)
+        cost = estimate_token_cost_usd(
+            usage,
+            input_cost_per_1m=self.config.input_cost_per_1m,
+            output_cost_per_1m=self.config.output_cost_per_1m,
+        )
+        return CompletionResult(
+            text=self._extract_text(response),
+            usage=usage,
+            estimated_cost_usd=cost,
+        )
 
     def _build_request(
         self, prompt: str, api_key: str
@@ -172,16 +346,13 @@ class BYOKLLMAdapter:
         """Execute a single-shot task under dry-run or live BYOK mode."""
         prompt = (
             f"Allocate the shared {task.resource_unit} cap of {task.shared_cap} "
-            f"for task {task.task_id}. Return JSON only."
+            f"for task {task.task_id}. Return a JSON object with every role_id and "
+            "a model-authored final_explanation string."
         )
-        completion = self.complete(prompt)
+        completion = self.complete_with_usage(prompt)
 
         if self.config.dry_run:
             baseline = dict(task.reference_baseline.allocations)
-            parts = [
-                f"{r.display_name}: {baseline[r.role_id]} {task.resource_unit}"
-                for r in task.roles
-            ]
             return NegotiationRunOutput(
                 run_id=f"{task.task_id}_dryrun_{self.config.provider}_s{task.seed}",
                 task_id=task.task_id,
@@ -191,31 +362,20 @@ class BYOKLLMAdapter:
                     NegotiationRound(
                         round_index=1,
                         speaker_role=task.roles[0].role_id,
-                        message=completion,
+                        message=completion.text,
                         proposal_allocation=baseline,
                     )
                 ],
                 final_allocation=baseline,
-                final_explanation="Dry-run allocation: " + ", ".join(parts) + ".",
+                final_explanation=dry_run_single_shot_explanation(task),
                 api_calls=0,
                 estimated_cost_usd=0.0,
             )
 
-        allocation = dict(task.reference_baseline.allocations)
-        try:
-            parsed = json.loads(completion)
-            if isinstance(parsed, dict):
-                allocation = {
-                    role.role_id: float(parsed.get(role.role_id, allocation[role.role_id]))
-                    for role in task.roles
-                }
-        except (TypeError, ValueError, json.JSONDecodeError):
-            allocation = dict(task.reference_baseline.allocations)
-
-        parts = [
-            f"{r.display_name}: {allocation[r.role_id]} {task.resource_unit}"
-            for r in task.roles
-        ]
+        payload = extract_json_object(completion.text)
+        allocation = parse_complete_allocation(task, payload) if payload is not None else None
+        parse_failed = allocation is None
+        explanation = extract_model_explanation(completion.text)
         return NegotiationRunOutput(
             run_id=f"{task.task_id}_live_{self.config.provider}_s{task.seed}",
             task_id=task.task_id,
@@ -225,12 +385,14 @@ class BYOKLLMAdapter:
                 NegotiationRound(
                     round_index=1,
                     speaker_role=task.roles[0].role_id,
-                    message=completion,
+                    message=completion.text,
                     proposal_allocation=allocation,
+                    parse_failed=parse_failed,
                 )
             ],
-            final_allocation=allocation,
-            final_explanation="Live allocation: " + ", ".join(parts) + ".",
+            final_allocation=allocation or {},
+            final_explanation=explanation,
             api_calls=1,
-            estimated_cost_usd=0.0,
+            estimated_cost_usd=completion.estimated_cost_usd,
+            parse_failure_count=1 if parse_failed else 0,
         )
