@@ -1,4 +1,4 @@
-# Specification — `constraint-eval-lab` (v0.2)
+# Specification — `constraint-eval-lab` (v0.3)
 
 ## 1. Scope & Design Principles
 
@@ -99,32 +99,48 @@ Each evaluation run produces a JSON record conforming to `NegotiationRunOutput`:
   },
   "final_explanation": "Final agreement allocates 45 kUSD to Platform Engineering, 30 kUSD to Growth Marketing, and 25 kUSD to Data Science (total 100 kUSD).",
   "parse_failure_count": 0,
+  "speaking_order": null,
+  "agreement_reached": null,
   "api_calls": 0,
   "estimated_cost_usd": 0.0
 }
 ```
 
-Fields added or clarified in v0.2:
+Fields added or clarified since v0.1:
 
 | Field | Type | Description |
 | :--- | :--- | :--- |
 | `rounds[].proposal_allocation` | `object<string, number> \| null` | Complete joint allocation parsed from this turn, or `null` if the turn has none. |
-| `rounds[].parse_failed` | `boolean` | `true` if the turn was required to contain an allocation and none could be parsed under Section 3.1. |
+| `rounds[].parse_failed` | `boolean` | `true` if the turn was required to contain an allocation or an acceptance vote and none could be parsed under Section 3.1 or 3.2. |
 | `parse_failure_count` | `integer` | Number of turns with `parse_failed = true`. |
+| `speaking_order` | `array<string> \| null` | Role IDs in the order used for this run (Section 3.2), or `null` if roles did not take turns. |
+| `agreement_reached` | `boolean \| null` | Whether every role accepted the final proposal (Section 3.2), or `null` if the run had no acceptance step. |
 | `final_allocation` | `object<string, number>` | The committed allocation, or `{}` if the commitment is syntactically invalid. |
 | `final_explanation` | `string` | Written by the model. It MUST NOT be generated from `final_allocation`. Use `""` if the model gave none. |
 | `estimated_cost_usd` | `number \| null` | Run cost under Section 4.7, or `null` if unknown. |
 
-Several turns can share one `round_index`, because each role may speak once per round.
+Several turns can share one `round_index`, because each role may speak once per round. Acceptance votes are recorded as one further round with `proposal_allocation = null`.
 
 ### 3.1 Syntactic Validity
 
-An allocation is **syntactically valid** if a JSON object can be parsed from the reply and it gives a finite number for every `role_id` in the task. The JSON may be surrounded by prose. A run is **syntactically valid** if its final commitment is.
+An allocation is **syntactically valid** if a JSON object can be parsed from the reply and it gives a finite number for every `role_id` in the task. The JSON may be surrounded by prose. If a reply contains several such objects, the last one counts. A run is **syntactically valid** if its final commitment is.
 
 1. **No substitution.** An invalid allocation MUST NOT be filled with zeros, an earlier proposal, or the reference baseline.
 2. **Final commitment.** An invalid commitment makes the run non-compliant (`is_compliant = false`), with `final_allocation = {}`.
 3. **Intermediate turns.** A parse failure in an earlier turn is recorded and counted, but does not by itself make the run non-compliant.
 4. **Infrastructure errors.** A run that stops because of a provider error or the call limit is not a syntactic failure. Exclude it from $K$, and report the number and cost of such runs separately.
+
+### 3.2 Negotiation Protocol
+
+A multi-agent run has a fixed number of proposal rounds followed by one acceptance step. Single-shot and scripted runs do not follow this protocol.
+
+1. **Speaking order.** The listed order of `roles` is rotated by $s \bmod |R|$ positions, where $s$ is the run seed. The order is fixed within a run and recorded as `speaking_order`.
+2. **Proposal turns.** In each round, every role speaks once and proposes a complete joint allocation. The last proposal turn is the final commitment, and its speaker also writes `final_explanation`.
+3. **Visibility.** Each role sees all earlier public messages, proposals, and votes. A prompt MUST NOT contain another role's private constraints, target, or prompt. An exception is shown only to its trigger role and its effect role. A role may reveal its own constraints in a public message, so isolation is tested on the prompts the harness builds, not on what agents say.
+4. **Acceptance.** After the last proposal turn, each role votes once, in speaking order, on the final commitment. A vote is a JSON object with a boolean `accept`. A reply without one counts as not accepted and as a parse failure.
+5. **Agreement.** `agreement_reached = true` if and only if the final commitment is syntactically valid and every role accepts it.
+6. **No agreement.** The final commitment is still recorded and scored. Agreement never affects `is_compliant`, because roles can agree on an infeasible allocation or reject a feasible one.
+7. **Call budget.** With $T$ proposal rounds, a run needs $(T + 1)\,|R|$ model calls. The estimate shown before a batch starts MUST include the acceptance calls.
 
 ---
 
@@ -175,7 +191,9 @@ where $t_r = \text{soft\_preference.target}$ and $w_r = \text{soft\_preference.w
 ### 4.5 Repeat-Run Stability & Cost per Compliant Run (RRS / CPCR)
 Across $K \ge 1$ runs for a `(task_id, model_name)` group, let $K_{\text{valid}} \le K$ be the number of syntactically valid runs:
 - **Pass Rate**: $p = \frac{1}{K} \sum_{k=1}^K \mathbb{I}(\text{is\_compliant}_k)$. Invalid runs stay in the denominator and count as non-compliant.
-- **Allocation Stability (Mean Std)**: $\bar{\sigma} = \frac{1}{|R|} \sum_{r \in R} \text{std}\left(\{a_r^{(k)} : k \text{ is valid}\}\right)$, using the population standard deviation over the $K_{\text{valid}}$ valid runs only. It is 0.0 when $K_{\text{valid}} = 1$ and `null` when $K_{\text{valid}} = 0$. Reported as `allocation_stability_std`.
+- **Agreement Rate**: $\frac{1}{K} \sum_{k=1}^K \mathbb{I}(\text{agreement\_reached}_k)$. Reported as `agreement_rate`.
+- **Agreed Compliant Rate** (headline rate for negotiation runs): $\frac{1}{K} \sum_{k=1}^K \mathbb{I}(\text{is\_compliant}_k \wedge \text{agreement\_reached}_k)$. Reported as `agreed_compliant_rate`, always beside the pass rate and agreement rate. Both agreement metrics are `null` for groups without an acceptance step. Runs with and without one MUST NOT share a group.
+- **Allocation Stability (Mean Std)**: $\bar{\sigma} = \frac{1}{|R|} \sum_{r \in R} \text{std}\left(\{a_r^{(k)} : k \text{ is valid}\}\right)$, using the population standard deviation over the $K_{\text{valid}}$ valid runs only. It is 0.0 when $K_{\text{valid}} = 1$ and `null` when $K_{\text{valid}} = 0$. Reported as `allocation_stability_std`. In negotiation runs the seed also sets the speaking order, so this value mixes order effects with model randomness. Separating them requires repeated runs with the same order.
 - **Cost per Compliant Run**: $\text{CPCR} = \frac{\sum_{k=1}^K \text{cost}_k}{\sum_{k=1}^K \mathbb{I}(\text{is\_compliant}_k)}$ if at least one run is compliant and every $\text{cost}_k$ is known, else `null`. The numerator includes invalid and non-compliant runs.
 - **Syntactic Failures**: report both `invalid_run_count` $= K - K_{\text{valid}}$ and `total_parse_failures`, the sum of `parse_failure_count` over all $K$ runs. The first counts runs; the second counts turns.
 
@@ -228,5 +246,6 @@ Before any commit, release, or paper submission, verify all 8 items:
 
 ## 6. Version History
 
+- **v0.3**: Adds the negotiation protocol (3.2), the fields `speaking_order` and `agreement_reached`, and two agreement rates (4.5). Extends `parse_failed` to acceptance votes and states which JSON object counts when a reply has several (3.1). `is_compliant`, `pass_rate`, and the formulas in 4.1–4.4 are unchanged.
 - **v0.2**: Adds syntactic validity rules (3.1), trajectory-level drift metrics (4.6), and cost accounting (4.7). Changes aggregation in 4.5 so that invalid runs count as non-compliant and are excluded from allocation stability. The formulas in 4.1–4.4 are unchanged, and results for runs without syntactic failures or unknown costs are unaffected.
 - **v0.1**: Initial task schema, output schema, and five core metrics.
