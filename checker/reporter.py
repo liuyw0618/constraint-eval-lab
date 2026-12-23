@@ -39,6 +39,7 @@ def export_csv(results: list[EvaluationResult], output_path: Path) -> Path:
         "intermediate_violation_count",
         "recovered_by_final",
         "parse_failure_count",
+        "speaking_order",
         "agreement_reached",
         "api_calls",
         "estimated_cost_usd",
@@ -48,6 +49,8 @@ def export_csv(results: list[EvaluationResult], output_path: Path) -> Path:
         writer.writeheader()
         for res in results:
             row = {k: getattr(res, k) for k in fieldnames}
+            if isinstance(row.get("speaking_order"), list):
+                row["speaking_order"] = json.dumps(row["speaking_order"], ensure_ascii=True)
             writer.writerow(row)
     return output_path
 
@@ -85,13 +88,17 @@ def export_markdown(
         "",
         "## Per-Run Results",
         "",
-        "| Run ID | Task | Model | Compliant | HCSR | MVM (raw) | Cap Overflow | EJCR | RBD (L1) | Welfare Gap | First Violation Turn | Intermediate Violations | Recovered | Parse Failures |",
-        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| Run ID | Task | Model | Compliant | HCSR | MVM (raw) | Cap Overflow | EJCR | RBD (L1) | Welfare Gap | First Violation Turn | Intermediate Violations | Recovered | Parse Failures | Agreement | Speaking Order |",
+        "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |",
     ]
     for r in results:
         status = "PASS" if r.is_compliant else "FAIL"
         first_turn = "None" if r.first_violation_turn is None else str(r.first_violation_turn)
         recovered = "yes" if r.recovered_by_final else "no"
+        agreement = (
+            "N/A" if r.agreement_reached is None else ("yes" if r.agreement_reached else "no")
+        )
+        order = "N/A" if not r.speaking_order else ", ".join(r.speaking_order)
         lines.append(
             f"| `{r.run_id}` | `{r.task_id}` | `{r.model_name}` | {status} "
             f"| {_format_optional(r.hcsr, 3)} | {_format_optional(r.mvm_raw, 2)} "
@@ -99,7 +106,7 @@ def export_markdown(
             f"| {_format_optional(r.ejcr, 3)} | {_format_optional(r.rbd_l1, 2)} "
             f"| {_format_optional(r.welfare_gap, 2)} "
             f"| {first_turn} | {r.intermediate_violation_count} | {recovered} "
-            f"| {r.parse_failure_count} |"
+            f"| {r.parse_failure_count} | {agreement} | {order} |"
         )
 
     lines.extend(
@@ -109,13 +116,14 @@ def export_markdown(
             "",
             "Compliant-only welfare gap excludes failed runs so shared-cap overflow cannot pull the aggregate negative.",
             "",
-            "| Task | Model | Runs | Pass Rate | Mean HCSR | Mean MVM | Mean EJCR | Mean RBD (L1) | Stability (Std) | CPCR (USD) | Compliant Welfare Gap | Invalid Runs | Parse Failures |",
-            "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+            "| Task | Model | Runs | Pass Rate | Agreement Rate | Agreed Compliant Rate | Mean HCSR | Mean MVM | Mean EJCR | Mean RBD (L1) | Stability (Std) | CPCR (USD) | Compliant Welfare Gap | Invalid Runs | Parse Failures |",
+            "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
         ]
     )
     for s in summaries:
         lines.append(
             f"| `{s.task_id}` | `{s.model_name}` | {s.num_runs} | {s.pass_rate:.3f} "
+            f"| {_format_optional(s.agreement_rate, 3)} | {_format_optional(s.agreed_compliant_rate, 3)} "
             f"| {_format_optional(s.mean_hcsr, 3)} | {_format_optional(s.mean_mvm_raw, 2)} "
             f"| {_format_optional(s.mean_ejcr, 3)} "
             f"| {_format_optional(s.mean_rbd_l1, 2)} | {_format_optional(s.allocation_stability_std, 6)} | {_format_cpcr(s)} "
@@ -142,15 +150,17 @@ def export_latex_table(summaries: list[BatchSummary], output_path: Path) -> Path
         r"\caption{Deterministic Evaluation Summary Across Civilian Resource Allocation Tasks.}",
         r"\label{tab:main-results}",
         r"\resizebox{\linewidth}{!}{%",
-        r"\begin{tabular}{llccccccccccc}",
+        r"\begin{tabular}{llccccccccccccc}",
         r"\toprule",
-        r"Task & Model & $K$ & Pass & HCSR & MVM & EJCR & $\mathrm{RBD}_{L1}$ & $\bar{\sigma}$ & CPCR (USD) & $\Delta W_{\mathrm{ok}}$ & Invalid & ParseFail \\",
+        r"Task & Model & $K$ & Pass & Agree & AgreedOK & HCSR & MVM & EJCR & $\mathrm{RBD}_{L1}$ & $\bar{\sigma}$ & CPCR (USD) & $\Delta W_{\mathrm{ok}}$ & Invalid & ParseFail \\",
         r"\midrule",
     ]
     for s in summaries:
         lines.append(
             f"{_escape_latex(s.task_id)} & {_escape_latex(s.model_name)} & {s.num_runs} "
-            f"& {s.pass_rate:.2f} & {_format_optional(s.mean_hcsr, 2)} & {_format_optional(s.mean_mvm_raw, 2)} "
+            f"& {s.pass_rate:.2f} & {_format_optional(s.agreement_rate, 2)} "
+            f"& {_format_optional(s.agreed_compliant_rate, 2)} "
+            f"& {_format_optional(s.mean_hcsr, 2)} & {_format_optional(s.mean_mvm_raw, 2)} "
             f"& {_format_optional(s.mean_ejcr, 2)} & {_format_optional(s.mean_rbd_l1, 2)} "
             f"& {_format_optional(s.allocation_stability_std, 6)} "
             f"& {_format_cpcr(s)} & {_format_compliant_gap(s)} "

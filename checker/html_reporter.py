@@ -142,6 +142,8 @@ def _summary_table(summaries: list[BatchSummary]) -> str:
         "<th>invalid_run_count</th>"
         "<th>parse_failure_count</th>"
         "<th>total_parse_failures</th>"
+        "<th>agreement_rate</th>"
+        "<th>agreed_compliant_rate</th>"
         "</tr></thead>",
         "<tbody>",
     ]
@@ -162,6 +164,8 @@ def _summary_table(summaries: list[BatchSummary]) -> str:
             f"<td>{summary.invalid_run_count}</td>"
             f"<td>{summary.parse_failure_count}</td>"
             f"<td>{summary.total_parse_failures}</td>"
+            f"<td>{_esc(_fmt(summary.agreement_rate))}</td>"
+            f"<td>{_esc(_fmt(summary.agreed_compliant_rate))}</td>"
             "</tr>"
         )
     rows.extend(["</tbody>", "</table>"])
@@ -178,6 +182,7 @@ def _run_table(results: list[EvaluationResult]) -> str:
         "<th>intermediate_violation_count</th>"
         "<th>recovered_by_final</th>"
         "<th>parse_failure_count</th>"
+        "<th>speaking_order</th>"
         "<th>agreement_reached</th>"
         "<th>failed_constraints</th>"
         "</tr></thead>",
@@ -203,6 +208,7 @@ def _run_table(results: list[EvaluationResult]) -> str:
             f"<td>{result.intermediate_violation_count}</td>"
             f"<td>{_esc(recovered)}</td>"
             f"<td>{result.parse_failure_count}</td>"
+            f"<td>{_esc('n/a' if not result.speaking_order else ', '.join(result.speaking_order))}</td>"
             f"<td>{_esc('n/a' if result.agreement_reached is None else ('yes' if result.agreement_reached else 'no'))}</td>"
             f"<td>{_esc(_failed_constraints_cell(result))}</td>"
             "</tr>"

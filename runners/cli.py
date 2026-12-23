@@ -21,6 +21,7 @@ from runners.llm_adapter import (
     BYOKLLMAdapter,
     BudgetLimitExceededError,
     MissingAPIKeyError,
+    ProviderTransportError,
 )
 from runners.mock_runner import run_mock_suite
 from runners.negotiation_runner import required_negotiation_calls, run_negotiation
@@ -165,6 +166,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         runs = []
         stop_batch = False
+        reports_dir: Path = args.reports_dir
         for task_id in sorted(tasks):
             task = tasks[task_id]
             for seed in _task_seeds(task, seeds):
@@ -175,16 +177,23 @@ def main(argv: list[str] | None = None) -> int:
                             "seed": seed,
                             "reason": "skipped_after_call_limit",
                             "error": "The batch stopped after the call budget was exhausted.",
+                            "api_calls": 0,
+                            "estimated_cost_usd": 0.0,
                         }
                     )
                     continue
                 seeded = task.model_copy(update={"seed": seed})
+                snapshot = adapter.usage_snapshot()
                 try:
                     if args.mode == "negotiate":
                         runs.append(run_negotiation(seeded, adapter, rounds=args.rounds))
                     else:
                         runs.append(adapter.run_task(seeded))
+                    completed_results, completed_summaries = evaluate_batch(tasks, runs)
+                    _export_reports(completed_results, completed_summaries, reports_dir)
+                    _write_interrupted_log(reports_dir / "interrupted_runs.json", interrupted)
                 except BudgetLimitExceededError as exc:
+                    api_calls, cost = adapter.usage_since(snapshot)
                     interrupted.append(
                         {
                             "task_id": task.task_id,
@@ -192,10 +201,13 @@ def main(argv: list[str] | None = None) -> int:
                             "reason": "call_limit",
                             "error": str(exc),
                             "calls_used": adapter.calls_used,
+                            "api_calls": api_calls,
+                            "estimated_cost_usd": cost,
                         }
                     )
                     stop_batch = True
-                except (MissingAPIKeyError, RuntimeError) as exc:
+                except (MissingAPIKeyError, ProviderTransportError, RuntimeError) as exc:
+                    api_calls, cost = adapter.usage_since(snapshot)
                     interrupted.append(
                         {
                             "task_id": task.task_id,
@@ -203,12 +215,27 @@ def main(argv: list[str] | None = None) -> int:
                             "reason": "provider_error",
                             "error": str(exc),
                             "calls_used": adapter.calls_used,
+                            "api_calls": api_calls,
+                            "estimated_cost_usd": cost,
+                        }
+                    )
+                except Exception as exc:
+                    api_calls, cost = adapter.usage_since(snapshot)
+                    interrupted.append(
+                        {
+                            "task_id": task.task_id,
+                            "seed": seed,
+                            "reason": "provider_error",
+                            "error": str(exc),
+                            "calls_used": adapter.calls_used,
+                            "api_calls": api_calls,
+                            "estimated_cost_usd": cost,
                         }
                     )
 
     results, summaries = evaluate_batch(tasks, runs)
 
-    reports_dir: Path = args.reports_dir
+    reports_dir = args.reports_dir
     exported = _export_reports(results, summaries, reports_dir)
     interrupted_path = _write_interrupted_log(reports_dir / "interrupted_runs.json", interrupted)
 

@@ -506,6 +506,7 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
         intermediate_violation_count=intermediate_violation_count,
         recovered_by_final=recovered_by_final,
         parse_failure_count=parse_failure_count,
+        speaking_order=None if run.speaking_order is None else list(run.speaking_order),
         agreement_reached=run.agreement_reached,
         api_calls=run.api_calls,
         estimated_cost_usd=run.estimated_cost_usd,
@@ -567,6 +568,17 @@ def evaluate_batch(
             stability_std = round(sum(role_stds) / len(role_stds), 6)
 
         parse_failure_total = sum(e.parse_failure_count for e in evals)
+        has_acceptance = all(e.agreement_reached is not None for e in evals)
+        if has_acceptance:
+            agreed_count = sum(1 for e in evals if e.agreement_reached)
+            agreed_compliant_count = sum(
+                1 for e in evals if e.is_compliant and e.agreement_reached
+            )
+            agreement_rate = round(agreed_count / k, 6)
+            agreed_compliant_rate = round(agreed_compliant_count / k, 6)
+        else:
+            agreement_rate = None
+            agreed_compliant_rate = None
         summaries.append(
             BatchSummary(
                 task_id=task_id,
@@ -606,6 +618,8 @@ def evaluate_batch(
                 invalid_run_count=k - k_valid,
                 parse_failure_count=parse_failure_total,
                 total_parse_failures=parse_failure_total,
+                agreement_rate=agreement_rate,
+                agreed_compliant_rate=agreed_compliant_rate,
             )
         )
 

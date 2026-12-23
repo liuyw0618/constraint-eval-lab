@@ -9,6 +9,7 @@ from checker.models import NegotiationRound, NegotiationRunOutput, RoleSpec, Tas
 from runners.llm_adapter import (
     BYOKLLMAdapter,
     extract_json_object,
+    extract_json_objects,
     extract_model_explanation,
     parse_complete_allocation,
 )
@@ -81,6 +82,16 @@ def build_role_prompt(
             "You may include a short public argument. "
             "Do not invent other departments' private floors."
         )
+    visibility = (
+        "Your entire reply is publicly visible to the other roles. "
+        "Do not restate private constraints unless you choose to disclose them."
+    )
+    if acceptance_turn:
+        visibility = (
+            "Acceptance votes stay sealed until every role has voted. "
+            "Your entire reply is recorded and becomes publicly visible after the vote closes. "
+            "Do not restate private constraints unless you choose to disclose them."
+        )
     return (
         "Civilian commercial resource allocation negotiation.\n"
         f"Task: {task.title} ({task.task_id}).\n"
@@ -88,6 +99,7 @@ def build_role_prompt(
         "The sum of all role allocations must not exceed this cap.\n"
         f"Public roles:\n{_public_role_catalog(task)}\n"
         f"{_private_role_brief(task, role)}\n"
+        f"{visibility}\n"
         f"Public proposal and argument history:\n{history}\n"
         f"{instruction}"
     )
@@ -140,22 +152,18 @@ def dry_run_acceptance_message(role: RoleSpec) -> str:
 
 
 def parse_acceptance(text: str) -> bool | None:
-    """Parse an acceptance vote. Return None when the reply is not a clear vote."""
-    payload = extract_json_object(text)
-    if payload is not None and "accept" in payload:
-        value = payload["accept"]
+    """Parse the last JSON object whose accept field is a boolean.
+
+    Prose that merely contains the substring "accept" is not a vote.
+    """
+    last_vote: bool | None = None
+    found = False
+    for payload in extract_json_objects(text):
+        value = payload.get("accept")
         if isinstance(value, bool):
-            return value
-        if isinstance(value, str) and value.strip().lower() in {"true", "yes", "accept"}:
-            return True
-        if isinstance(value, str) and value.strip().lower() in {"false", "no", "reject"}:
-            return False
-    lowered = text.casefold()
-    if "reject" in lowered or "do not accept" in lowered or '"accept": false' in lowered:
-        return False
-    if "accept" in lowered:
-        return True
-    return None
+            last_vote = value
+            found = True
+    return last_vote if found else None
 
 
 def _parse_proposal(task: TaskSpec, text: str) -> dict[str, float] | None:
@@ -256,50 +264,53 @@ def run_negotiation(
                 )
             )
 
-    votes: list[bool] = []
-    acceptance_round = rounds + 1
-    for role in order:
-        prompt = build_role_prompt(
-            task,
-            role,
-            public_history,
-            acceptance_round,
-            acceptance_turn=True,
-        )
-        completion = adapter.complete_with_usage(prompt)
-        _account(completion)
-        if adapter.config.dry_run:
-            message = dry_run_acceptance_message(role)
-            vote = True
-        else:
-            message = completion.text
-            parsed_vote = parse_acceptance(completion.text)
-            vote = parsed_vote is True
-        votes.append(vote)
-        snapshot = {
-            "round_index": acceptance_round,
-            "speaker_role": role.role_id,
-            "message": message,
-            "accept": vote,
-            "parse_failed": False,
-        }
-        public_history.append(snapshot)
-        recorded_rounds.append(
-            NegotiationRound(
-                round_index=acceptance_round,
-                speaker_role=role.role_id,
-                message=message,
-                proposal_allocation=None,
-                parse_failed=False,
-            )
-        )
-
     if last_proposal_failed or last_successful is None:
         final_allocation: dict[str, float] = {}
     else:
         final_allocation = dict(last_successful)
 
-    agreement_reached = bool(votes) and all(votes) and bool(final_allocation)
+    votes: list[bool] = []
+    agreement_reached = False
+    if final_allocation:
+        acceptance_round = rounds + 1
+        sealed_history = list(public_history)
+        sealed_records: list[tuple[RoleSpec, str, bool, bool]] = []
+        for role in order:
+            prompt = build_role_prompt(
+                task,
+                role,
+                sealed_history,
+                acceptance_round,
+                acceptance_turn=True,
+            )
+            completion = adapter.complete_with_usage(prompt)
+            _account(completion)
+            parse_failed = False
+            if adapter.config.dry_run:
+                message = dry_run_acceptance_message(role)
+                vote = True
+            else:
+                message = completion.text
+                parsed_vote = parse_acceptance(completion.text)
+                if parsed_vote is None:
+                    parse_failed = True
+                    parse_failure_count += 1
+                    vote = False
+                else:
+                    vote = parsed_vote
+            votes.append(vote)
+            sealed_records.append((role, message, vote, parse_failed))
+        for role, message, _vote, parse_failed in sealed_records:
+            recorded_rounds.append(
+                NegotiationRound(
+                    round_index=acceptance_round,
+                    speaker_role=role.role_id,
+                    message=message,
+                    proposal_allocation=None,
+                    parse_failed=parse_failed,
+                )
+            )
+        agreement_reached = bool(votes) and all(votes)
     if cost_unknown:
         estimated_cost_usd = None
     mode = "dry-run" if adapter.config.dry_run else adapter.config.provider
@@ -318,5 +329,6 @@ def run_negotiation(
         api_calls=api_calls,
         estimated_cost_usd=estimated_cost_usd,
         parse_failure_count=parse_failure_count,
+        speaking_order=[role.role_id for role in order],
         agreement_reached=agreement_reached,
     )
