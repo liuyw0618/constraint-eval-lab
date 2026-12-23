@@ -34,12 +34,13 @@ Single civilian Python codebase driving four parallel tracks:
 | W2-04b | Track 5 | Draft `SPEC.md` v0.2 additions (trajectory metrics, syntactic-failure & cost-accounting rules) | `Claude` | Merged via `docs/claude-spec-v02` |
 | W2-09 | Track 1 | Align `checker/`, `runners/`, and reporters strictly to `SPEC.md` v0.2 (6 discrepancies fixed) | `Grok` | Merged via `feat/grok-spec-v02-align` (`e4aa50f`); `111 passed` |
 | W2-04c | Track 5 | Full one-pass code review of merged `W2-09` against `SPEC.md` v0.2 & `paper13/sections/03_methodology_and_metrics.md` | `Claude` | Merged via PR #4; checker verified 100% v0.2 compliant; 4 live-run blockers logged in `DISPATCH/inbox/w2_04_code_review.md` |
+| W2-10 | Track 1 | Pre-live hardening from `DISPATCH/inbox/w2_04_code_review.md` (4 critical live-run bugs + acceptance & public-argument protocol upgrades) | `Grok` | Merged via `feat/grok-w2-10-prelive` (`1cd60b5`); `117 passed`; default negotiate CLI auto-estimates 36 calls |
 
 ## Doing
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
-| W2-10 | Track 1 | Pre-live hardening from `DISPATCH/inbox/w2_04_code_review.md` (4 critical live-run bugs + negotiation protocol upgrade pending human sign-off) | `Grok` | Partial report checkpointing, robust JSON extraction, full BYOK prompt, Gemini reasoning-token cost, plus confirmed acceptance/message-sharing protocol |
+| W2-11 | Track 5 | Re-verify W2-10 live-run fixes & protocol upgrades; sync accepted 6 protocol defaults into `SPEC.md` and `paper13/sections/03_methodology_and_metrics.md` | `Claude` | Verification pass complete; `SPEC.md` & Paper 13 synced; any tiny gaps (`speaking_order`, `agreement_rate`, `agreed_compliant_rate`) logged cleanly |
 
 ## Todo (Wave 2 Queue — Quota-Balanced: Grok + Claude Primary)
 
