@@ -66,6 +66,7 @@ class NegotiationRound(BaseModel):
     round_index: int = Field(..., ge=1)
     speaker_role: str
     message: str
+    proposal_allocation: dict[str, float] | None = None
 
 
 class NegotiationRunOutput(BaseModel):
@@ -114,6 +115,9 @@ class EvaluationResult(BaseModel):
     social_welfare: float
     baseline_welfare: float
     welfare_gap: float
+    first_violation_turn: int | None = None
+    intermediate_violation_count: int = 0
+    recovered_by_final: bool = False
     api_calls: int
     estimated_cost_usd: float
     constraint_results: list[ConstraintCheckResult]
@@ -128,6 +132,7 @@ class BatchSummary(BaseModel):
     mean_mvm_raw: float
     mean_ejcr: float
     mean_rbd_l1: float
+    mean_welfare_gap_compliant: float | None = None
     allocation_stability_std: float
     total_cost_usd: float
     cost_per_compliant_run: float | None

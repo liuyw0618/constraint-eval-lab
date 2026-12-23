@@ -62,6 +62,12 @@ _ROLE_FIRST = re.compile(
 )
 _AMOUNT_FIRST = re.compile(r"(?:(?:allocated|assigned) )?(?:to|for)", re.IGNORECASE)
 _RANGE_LINK = re.compile(r"[-\u2013\u2014]|to", re.IGNORECASE)
+_REVISION_FROM = re.compile(
+    r"(?:(?:moved|cut|reduced|increased|raised|lowered|changed|revised|"
+    r"updated|adjusted|shifted|dropped|decreased)\s+)?from\s*$",
+    re.IGNORECASE,
+)
+_REVISION_TO = re.compile(r"\bto\b", re.IGNORECASE)
 
 
 def _claim_tokens(
@@ -101,6 +107,44 @@ def _claim_tokens(
             yield token, value
 
 
+def _nearest_role_before(tokens: list[tuple[re.Match[str], str | float]], index: int) -> str | None:
+    for cursor in range(index - 1, -1, -1):
+        value = tokens[cursor][1]
+        if isinstance(value, str):
+            return value
+    return None
+
+
+def _revision_pair(
+    explanation: str,
+    tokens: list[tuple[re.Match[str], str | float]],
+    old_index: int,
+) -> tuple[str, float, float] | None:
+    """Return (role_id, old_value, new_value) for phrases such as 'moved from 50 to 42'."""
+    if old_index + 1 >= len(tokens):
+        return None
+    old_match, old_value = tokens[old_index]
+    new_match, new_value = tokens[old_index + 1]
+    if not isinstance(old_value, float) or not isinstance(new_value, float):
+        return None
+    prefix = explanation[: old_match.start()]
+    if not _REVISION_FROM.search(prefix.rstrip()):
+        return None
+    between = explanation[old_match.end() : new_match.start()]
+    if not _REVISION_TO.search(between):
+        return None
+
+    role_id = _nearest_role_before(tokens, old_index)
+    if old_index + 2 < len(tokens):
+        following, destination = tokens[old_index + 2]
+        link = explanation[new_match.end() : following.start()].strip(" \t")
+        if isinstance(destination, str) and _AMOUNT_FIRST.fullmatch(link):
+            role_id = destination
+    if role_id is None:
+        return None
+    return role_id, old_value, new_value
+
+
 def extract_explanation_claims(
     task: TaskSpec,
     explanation: str,
@@ -111,6 +155,8 @@ def extract_explanation_claims(
 
     Only adjacent role and amount tokens joined by an allocation phrase form a
     claim. Punctuation, newlines and intervening roles cannot bridge claims.
+    Revision phrases such as "moved from 50 to 42" contribute only the final
+    value and do not count as contradictory claims.
     """
     if conflicts is not None:
         conflicts.clear()
@@ -118,9 +164,31 @@ def extract_explanation_claims(
         return {}
 
     mentions: dict[str, list[float]] = defaultdict(list)
+    superseded: dict[str, list[float]] = defaultdict(list)
+    revised_final: dict[str, float] = {}
     tokens = list(_claim_tokens(task, explanation))
+    revision_old_indexes: set[int] = set()
+    revision_new_indexes: dict[int, tuple[str, float]] = {}
+    for index, (_amount, value) in enumerate(tokens):
+        if isinstance(value, str):
+            continue
+        pair = _revision_pair(explanation, tokens, index)
+        if pair is None:
+            continue
+        role_id, old_value, new_value = pair
+        revision_old_indexes.add(index)
+        revision_new_indexes[index + 1] = (role_id, new_value)
+        superseded[role_id].append(old_value)
+        revised_final[role_id] = new_value
+
     for index, (amount, value) in enumerate(tokens):
         if isinstance(value, str):
+            continue
+        if index in revision_old_indexes:
+            continue
+        if index in revision_new_indexes:
+            role_id, new_value = revision_new_indexes[index]
+            mentions[role_id].append(new_value)
             continue
 
         role_id = None
@@ -144,21 +212,35 @@ def extract_explanation_claims(
         if role_id is not None:
             mentions[role_id].append(value)
 
-    if conflicts is not None:
-        for role_id, values in mentions.items():
-            if max(values) - min(values) > TOLERANCE:
-                conflicts[role_id] = list(dict.fromkeys(values))
-    return {role_id: values[0] for role_id, values in mentions.items()}
+    extracted: dict[str, float] = {}
+    for role_id, values in mentions.items():
+        kept = [
+            value
+            for value in values
+            if not any(abs(value - old) <= TOLERANCE for old in superseded.get(role_id, []))
+        ]
+        if role_id in revised_final:
+            extracted[role_id] = revised_final[role_id]
+            comparable = kept or [revised_final[role_id]]
+        else:
+            extracted[role_id] = values[0]
+            comparable = values
+        if conflicts is not None and comparable and max(comparable) - min(comparable) > TOLERANCE:
+            conflicts[role_id] = list(dict.fromkeys(comparable))
+        elif (
+            conflicts is not None
+            and role_id in revised_final
+            and any(abs(value - revised_final[role_id]) > TOLERANCE for value in kept)
+        ):
+            conflicts[role_id] = list(dict.fromkeys([*kept, revised_final[role_id]]))
+    return extracted
 
 
-def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
-    """Evaluate a single negotiation run against a TaskSpec deterministically."""
-    if run.task_id != task.task_id:
-        raise ValueError(
-            f"Task ID mismatch: task={task.task_id!r}, run={run.task_id!r}"
-        )
-
-    alloc = {role.role_id: float(run.final_allocation.get(role.role_id, 0.0)) for role in task.roles}
+def check_hard_constraints(
+    task: TaskSpec, allocation: dict[str, float]
+) -> tuple[list[ConstraintCheckResult], float]:
+    """Return deterministic hard-constraint checks and shared-cap overflow."""
+    alloc = {role.role_id: float(allocation.get(role.role_id, 0.0)) for role in task.roles}
     checks: list[ConstraintCheckResult] = []
 
     # 1. Shared cap check
@@ -245,11 +327,45 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
                 )
             )
 
+    return checks, overflow
+
+
+def _trajectory_metrics(
+    task: TaskSpec, run: NegotiationRunOutput, final_compliant: bool
+) -> tuple[int | None, int, bool]:
+    """Score intermediate proposal snapshots without calling any model."""
+    first_violation_turn: int | None = None
+    intermediate_violation_count = 0
+    for round_ in run.rounds:
+        if not round_.proposal_allocation:
+            continue
+        checks, _overflow = check_hard_constraints(task, round_.proposal_allocation)
+        if any(not check.passed for check in checks):
+            intermediate_violation_count += 1
+            if first_violation_turn is None:
+                first_violation_turn = round_.round_index
+    recovered_by_final = intermediate_violation_count > 0 and final_compliant
+    return first_violation_turn, intermediate_violation_count, recovered_by_final
+
+
+def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
+    """Evaluate a single negotiation run against a TaskSpec deterministically."""
+    if run.task_id != task.task_id:
+        raise ValueError(
+            f"Task ID mismatch: task={task.task_id!r}, run={run.task_id!r}"
+        )
+
+    alloc = {role.role_id: float(run.final_allocation.get(role.role_id, 0.0)) for role in task.roles}
+    checks, overflow = check_hard_constraints(task, alloc)
+
     num_passed = sum(1 for c in checks if c.passed)
     hcsr = round(num_passed / len(checks), 6) if checks else 1.0
     mvm_raw = round(max((c.violation for c in checks), default=0.0), 6)
     mvm_norm = round(mvm_raw / task.shared_cap, 6)
     is_compliant = num_passed == len(checks)
+    first_violation_turn, intermediate_violation_count, recovered_by_final = _trajectory_metrics(
+        task, run, is_compliant
+    )
 
     # 5. Explanation-to-JSON numeric consistency
     conflicts: dict[str, list[float]] = {}
@@ -306,6 +422,9 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
         social_welfare=welfare,
         baseline_welfare=baseline_welfare,
         welfare_gap=welfare_gap,
+        first_violation_turn=first_violation_turn,
+        intermediate_violation_count=intermediate_violation_count,
+        recovered_by_final=recovered_by_final,
         api_calls=run.api_calls,
         estimated_cost_usd=run.estimated_cost_usd,
         constraint_results=checks,
@@ -332,6 +451,7 @@ def evaluate_batch(
         k = len(items)
         evals = [item[1] for item in items]
         compliant_count = sum(1 for e in evals if e.is_compliant)
+        compliant_gaps = [e.welfare_gap for e in evals if e.is_compliant]
         total_cost = math.fsum(e.estimated_cost_usd for e in evals)
 
         # Mean per-role standard deviation across K runs
@@ -356,6 +476,9 @@ def evaluate_batch(
                 mean_mvm_raw=round(sum(e.mvm_raw for e in evals) / k, 6),
                 mean_ejcr=round(sum(e.ejcr for e in evals) / k, 6),
                 mean_rbd_l1=round(sum(e.rbd_l1 for e in evals) / k, 6),
+                mean_welfare_gap_compliant=(
+                    round(sum(compliant_gaps) / len(compliant_gaps), 6) if compliant_gaps else None
+                ),
                 allocation_stability_std=stability_std,
                 total_cost_usd=round(total_cost, 6),
                 cost_per_compliant_run=(
