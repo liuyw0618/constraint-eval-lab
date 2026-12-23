@@ -178,6 +178,7 @@ def _run_table(results: list[EvaluationResult]) -> str:
         "<th>intermediate_violation_count</th>"
         "<th>recovered_by_final</th>"
         "<th>parse_failure_count</th>"
+        "<th>agreement_reached</th>"
         "<th>failed_constraints</th>"
         "</tr></thead>",
         "<tbody>",
@@ -202,6 +203,7 @@ def _run_table(results: list[EvaluationResult]) -> str:
             f"<td>{result.intermediate_violation_count}</td>"
             f"<td>{_esc(recovered)}</td>"
             f"<td>{result.parse_failure_count}</td>"
+            f"<td>{_esc('n/a' if result.agreement_reached is None else ('yes' if result.agreement_reached else 'no'))}</td>"
             f"<td>{_esc(_failed_constraints_cell(result))}</td>"
             "</tr>"
         )

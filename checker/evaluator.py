@@ -506,6 +506,7 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
         intermediate_violation_count=intermediate_violation_count,
         recovered_by_final=recovered_by_final,
         parse_failure_count=parse_failure_count,
+        agreement_reached=run.agreement_reached,
         api_calls=run.api_calls,
         estimated_cost_usd=run.estimated_cost_usd,
         constraint_results=checks,

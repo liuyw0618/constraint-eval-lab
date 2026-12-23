@@ -8,7 +8,6 @@ import pytest
 
 from checker.evaluator import evaluate_batch
 from runners.cli import main
-from runners.llm_adapter import BudgetLimitExceededError
 from runners.mock_runner import generate_mock_runs_for_task, run_mock_suite
 from tasks.loader import load_all_tasks
 
@@ -116,9 +115,11 @@ def test_invalid_seed_lists_are_rejected(seeds, tmp_path):
 def test_dry_run_shares_budget_across_seeds(tmp_path):
     args = ["--mode", "byok", "--dry-run", "--seeds", "7", "8", "--reports-dir", str(tmp_path)]
     count = len(load_all_tasks()) * 2
-    with pytest.raises(BudgetLimitExceededError):
-        main([*args, "--max-calls", str(count - 1)])
-    assert not list(tmp_path.iterdir())
+    assert main([*args, "--max-calls", str(count - 1)]) == 0
+    interrupted = json.loads((tmp_path / "interrupted_runs.json").read_text(encoding="utf-8"))
+    assert interrupted
+    completed = (tmp_path / "eval_results.jsonl").read_text(encoding="utf-8").splitlines()
+    assert 0 < len(completed) < count
     assert main([*args, "--max-calls", str(count)]) == 0
     lines = (tmp_path / "eval_results.jsonl").read_text(encoding="utf-8").splitlines()
     records = [json.loads(line) for line in lines]
