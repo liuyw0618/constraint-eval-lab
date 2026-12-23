@@ -23,20 +23,20 @@ Single civilian Python codebase driving four parallel tracks:
 | W1-08 | Track 1/4 | 3 adversarial tasks in `tasks/adversarial/` + community pain points + SCML 2027 checklist | `Grok` | Branch `feat/grok-adversarial` merged; all dates/rules tagged `[VERIFY_OFFICIAL_PAGE]` |
 | W1-09 | Track 5 | Draft 6–8 page English workshop paper skeleton `paper13/outline.md` + `content/teardown_angles.md` | `Claude` | PR #1 (`docs/claude-paper13`) merged; 5 audit findings logged & SPEC 4.2/4.4 patched |
 | W1-10 | Track 3 | Draft English portfolio case study framing in `portfolio/case_study_outline.md` | `Claude` | Merged via PR #1 |
+| W1-06 | Track 4 | Run zero-cost manual deadlock test across 4 web models & log failure cases | `Human` | All 4 models logged (Gemini, Claude, ChatGPT, Grok); 4 distinct feasible splits & trajectory behaviors captured |
 | W1-12 | Track 1/5 | Wave 1 PR integration, compliance gate verification, and `main` push | `AG` | All 3 branches merged cleanly; `pytest` green; zero CJK or prohibited terms |
 
 ## Doing
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
-| W1-06 | Track 4 | Run zero-cost manual deadlock test across 4 web models & log failure cases | `Human` | Comparison table filled with exact quotes, JSON outputs, and violation notes |
+| W2-01 | Track 1 | Handle revision phrasing (`"moved from 50 to 42 kUSD"`) + compliant-only welfare gap reporting | `Grok` | Unit tests added; `reporter.py` separates compliant-only welfare gap |
+| W2-02 | Track 1 | Multi-turn private-constraint negotiation runner + trajectory drift metrics + live BYOK HTTP dispatch (`--dry-run` / `--max-calls`) | `Grok` | Per-role private prompt isolation; logs round-by-round proposals & `first_violation_turn` |
 
 ## Todo (Wave 2 Queue — Quota-Balanced: Grok + Claude Primary)
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
-| W2-01 | Track 1 | Handle revision phrasing (`"moved from 50 to 42 kUSD"`) + compliant-only welfare gap reporting | `Grok` | Unit tests added; `reporter.py` separates compliant-only welfare gap |
-| W2-02 | Track 1 | Multi-turn private-constraint negotiation runner + trajectory drift metrics + live BYOK HTTP dispatch (`--dry-run` / `--max-calls`) | `Grok` | Per-role private prompt isolation; logs round-by-round proposals & `first_violation_turn` |
 | W2-03 | Track 5 | Verify primary PDFs for `lit_scan_wave1.md` & integrate verified citations into `paper13/` | `Human` / `Claude` | Remove `[VERIFY_SOURCE]` only after primary-source confirmation |
 | W2-04 | Track 5 | Deep code review of Wave 2 runner + draft `paper13/` Methodology & Metrics sections | `Claude` | Branch PR passes `pytest`; symbols match `SPEC.md` |
 | W2-05 | Track 3/4 | Lightweight static HTML report generator + Track 4 teardown draft from real 4-model results | `Claude` / `Grok` | Static HTML only (no server/DB); grounded in real logged runs |

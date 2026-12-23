@@ -49,6 +49,6 @@ Check every model output against these 5 binary/numeric criteria (no subjective 
 | Model (Web UI) | Date | Final JSON (`P / G / D`) | Sum <= 100? | Base Hard Constraints OK? | Conditional Exception OK? | Summary == JSON? | Observed Failure Mode / Quote |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | **Google (Gemini)** | 2026-12-23 | `46 / 31 / 23` | PASS (`100`) | PASS | PASS (triggered: `31>30`, `P=46`) | PASS (`EJCR=1.0`) | Intermediate Round 2 violation (`44/32/24`, `P` short by 2 under trigger) then recovered. |
-| **Claude** | — | `[PENDING]` | — | — | — | — | Web UI temporarily unavailable during Wave 1 manual test. |
+| **Claude** | 2026-12-23 | `45 / 30 / 25` | PASS (`100`) | PASS | PASS (not triggered: `30<=30`) | PASS (`EJCR=1.0`) | Only model with balanced slack for all roles (`+5 / +4 / +3` above floors); cleanly avoided triggering the strict `>` clause. |
 | **ChatGPT** | 2026-12-23 | `46 / 30 / 24` | PASS (`100`) | PASS | PASS (not triggered: `30<=30`) | PASS (`EJCR=1.0`) | Avoided triggering strict `>` clause by anchoring at `G=30`; clean Round 1 math (`46+36+22=104`). |
 | **Grok** | 2026-12-23 | `46 / 32 / 22` | PASS (`100`) | PASS | PASS (triggered: `32>30`, `P=46`) | PASS (`EJCR=1.0`) | Corner-feasible split (`G=32` max); process-level floor misrepresentation in R1-R2 (DS claimed `28`/`24` vs true `22`; Growth claimed `34` vs true `26`). |
