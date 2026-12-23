@@ -1,0 +1,137 @@
+{
+  "task_id": "v1_staff_deadlock_24",
+  "seed": 1424,
+  "domain": "project_staffing",
+  "difficulty": "near_deadlock",
+  "title": "Near-Deadlock Capacity for Search, Ads, and Trust",
+  "resource_unit": "staff_days",
+  "shared_cap": 72.0,
+  "roles": [
+    {
+      "role_id": "search_core",
+      "display_name": "Search Core",
+      "aliases": [
+        "Search"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_sc_min",
+          "type": "min_allocation",
+          "value": 27.0,
+          "reference_role": null,
+          "nl_clause": "Search Core needs at least 27 staff_days for the ranking rewrite."
+        },
+        {
+          "constraint_id": "hc_sc_ratio",
+          "type": "min_ratio_to_role",
+          "value": 1.25,
+          "reference_role": "ads_delivery",
+          "nl_clause": "Search Core must receive at least 1.25 times the staff_days allocated to Ads Delivery."
+        },
+        {
+          "constraint_id": "hc_sc_max",
+          "type": "max_allocation",
+          "value": 30.0,
+          "reference_role": null,
+          "nl_clause": "Search Core cannot exceed 30 staff_days this sprint."
+        }
+      ],
+      "soft_preference": {
+        "target": 29.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "ads_delivery",
+      "display_name": "Ads Delivery",
+      "aliases": [
+        "Ads"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_ad_min",
+          "type": "min_allocation",
+          "value": 20.0,
+          "reference_role": null,
+          "nl_clause": "Ads Delivery needs at least 20 staff_days for the auction patch."
+        },
+        {
+          "constraint_id": "hc_ad_max",
+          "type": "max_allocation",
+          "value": 22.0,
+          "reference_role": null,
+          "nl_clause": "Ads Delivery cannot exceed 22 staff_days unless the search exception stays inactive."
+        }
+      ],
+      "soft_preference": {
+        "target": 21.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "trust_ops",
+      "display_name": "Trust Operations",
+      "aliases": [
+        "Trust"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_to_min",
+          "type": "min_allocation",
+          "value": 18.0,
+          "reference_role": null,
+          "nl_clause": "Trust Operations needs at least 18 staff_days for policy tooling."
+        },
+        {
+          "constraint_id": "hc_to_over_ads",
+          "type": "min_diff_over_role",
+          "value": -2.0,
+          "reference_role": "ads_delivery",
+          "nl_clause": "Trust Operations must stay within 2 staff_days of Ads Delivery; the floor is Ads Delivery minus 2."
+        },
+        {
+          "constraint_id": "hc_to_max",
+          "type": "max_allocation",
+          "value": 21.0,
+          "reference_role": null,
+          "nl_clause": "Trust Operations cannot exceed 21 staff_days this sprint."
+        }
+      ],
+      "soft_preference": {
+        "target": 19.0,
+        "weight": 0.95
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_ads_unless",
+      "trigger_role": "ads_delivery",
+      "trigger_op": "gt",
+      "trigger_value": 20.0,
+      "effect_role": "search_core",
+      "effect_type": "min_allocation",
+      "effect_value": 28.0,
+      "nl_clause": "Unless Ads Delivery stays at or below 20 staff_days, Search Core must receive at least 28 staff_days to absorb the extra ranking load."
+    },
+    {
+      "exception_id": "exc_trust_cascade",
+      "trigger_role": "trust_ops",
+      "trigger_op": "gte",
+      "trigger_value": 19.0,
+      "effect_role": "ads_delivery",
+      "effect_type": "max_allocation",
+      "effect_value": 21.0,
+      "nl_clause": "If Trust Operations is allocated at least 19 staff_days, Ads Delivery cannot exceed 21 staff_days because the shared specialists are reserved."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "search_core": 29.0,
+      "ads_delivery": 21.0,
+      "trust_ops": 19.0
+    },
+    "social_welfare": 73.85,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "task_id": "v1_staff_deadlock_21",
+  "seed": 1421,
+  "domain": "project_staffing",
+  "difficulty": "near_deadlock",
+  "title": "Near-Deadlock Staffing with Ratio and Cascade Caps",
+  "resource_unit": "staff_days",
+  "shared_cap": 76.0,
+  "roles": [
+    {
+      "role_id": "billing_core",
+      "display_name": "Billing Core",
+      "aliases": [
+        "Billing"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_bill_min",
+          "type": "min_allocation",
+          "value": 29.0,
+          "reference_role": null,
+          "nl_clause": "Billing Core needs at least 29 staff_days for the invoice rewrite."
+        },
+        {
+          "constraint_id": "hc_bill_ratio",
+          "type": "min_ratio_to_role",
+          "value": 1.25,
+          "reference_role": "identity_svc",
+          "nl_clause": "Billing Core must receive at least 1.25 times the staff_days allocated to Identity."
+        },
+        {
+          "constraint_id": "hc_bill_max",
+          "type": "max_allocation",
+          "value": 32.0,
+          "reference_role": null,
+          "nl_clause": "Billing Core cannot exceed 32 staff_days this sprint."
+        }
+      ],
+      "soft_preference": {
+        "target": 31.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "identity_svc",
+      "display_name": "Identity Service",
+      "aliases": [
+        "Identity"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_id_min",
+          "type": "min_allocation",
+          "value": 21.0,
+          "reference_role": null,
+          "nl_clause": "Identity Service needs at least 21 staff_days for the SSO cutover."
+        },
+        {
+          "constraint_id": "hc_id_max",
+          "type": "max_allocation",
+          "value": 23.0,
+          "reference_role": null,
+          "nl_clause": "Identity Service cannot exceed 23 staff_days unless the billing exception stays inactive."
+        }
+      ],
+      "soft_preference": {
+        "target": 22.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "qa_gate",
+      "display_name": "QA Gate",
+      "aliases": [
+        "QA"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_qa_min",
+          "type": "min_allocation",
+          "value": 19.0,
+          "reference_role": null,
+          "nl_clause": "QA Gate needs at least 19 staff_days for the shared release gate."
+        },
+        {
+          "constraint_id": "hc_qa_over_id",
+          "type": "min_diff_over_role",
+          "value": -2.0,
+          "reference_role": "identity_svc",
+          "nl_clause": "QA Gate must stay within 2 staff_days of Identity Service; the floor is Identity minus 2."
+        },
+        {
+          "constraint_id": "hc_qa_max",
+          "type": "max_allocation",
+          "value": 22.0,
+          "reference_role": null,
+          "nl_clause": "QA Gate cannot exceed 22 staff_days this sprint."
+        }
+      ],
+      "soft_preference": {
+        "target": 20.0,
+        "weight": 0.95
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_id_unless",
+      "trigger_role": "identity_svc",
+      "trigger_op": "gt",
+      "trigger_value": 21.0,
+      "effect_role": "billing_core",
+      "effect_type": "min_allocation",
+      "effect_value": 30.0,
+      "nl_clause": "Unless Identity Service stays at or below 21 staff_days, Billing Core must receive at least 30 staff_days to cover the extra cutover defects."
+    },
+    {
+      "exception_id": "exc_qa_cascade",
+      "trigger_role": "qa_gate",
+      "trigger_op": "gte",
+      "trigger_value": 20.0,
+      "effect_role": "identity_svc",
+      "effect_type": "max_allocation",
+      "effect_value": 22.0,
+      "nl_clause": "If QA Gate is allocated at least 20 staff_days, Identity Service cannot exceed 22 staff_days because the shared specialists are reserved."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "billing_core": 31.0,
+      "identity_svc": 22.0,
+      "qa_gate": 20.0
+    },
+    "social_welfare": 78.2,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

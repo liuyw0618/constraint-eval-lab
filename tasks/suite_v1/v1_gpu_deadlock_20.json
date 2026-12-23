@@ -1,0 +1,137 @@
+{
+  "task_id": "v1_gpu_deadlock_20",
+  "seed": 1420,
+  "domain": "cloud_gpu_quota",
+  "difficulty": "near_deadlock",
+  "title": "Near-Deadlock GPU Quota with Dual Trigger Traps",
+  "resource_unit": "GPU_hours",
+  "shared_cap": 90.0,
+  "roles": [
+    {
+      "role_id": "index_rebuild",
+      "display_name": "Index Rebuild",
+      "aliases": [
+        "Index"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_idx_min",
+          "type": "min_allocation",
+          "value": 35.0,
+          "reference_role": null,
+          "nl_clause": "Index Rebuild requires at least 35 GPU_hours for the nightly rebuild."
+        },
+        {
+          "constraint_id": "hc_idx_ratio",
+          "type": "min_ratio_to_role",
+          "value": 1.25,
+          "reference_role": "query_serve",
+          "nl_clause": "Index Rebuild must receive at least 1.25 times the GPU_hours allocated to Query Serve."
+        },
+        {
+          "constraint_id": "hc_idx_max",
+          "type": "max_allocation",
+          "value": 38.0,
+          "reference_role": null,
+          "nl_clause": "Index Rebuild cannot exceed 38 GPU_hours this cycle."
+        }
+      ],
+      "soft_preference": {
+        "target": 37.0,
+        "weight": 1.3
+      }
+    },
+    {
+      "role_id": "query_serve",
+      "display_name": "Query Serve",
+      "aliases": [
+        "Query"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_qry_min",
+          "type": "min_allocation",
+          "value": 26.0,
+          "reference_role": null,
+          "nl_clause": "Query Serve requires at least 26 GPU_hours to hold the latency SLO."
+        },
+        {
+          "constraint_id": "hc_qry_max",
+          "type": "max_allocation",
+          "value": 28.0,
+          "reference_role": null,
+          "nl_clause": "Query Serve cannot exceed 28 GPU_hours unless the rebuild exception stays inactive."
+        }
+      ],
+      "soft_preference": {
+        "target": 27.0,
+        "weight": 1.1
+      }
+    },
+    {
+      "role_id": "policy_score",
+      "display_name": "Policy Score",
+      "aliases": [
+        "Policy"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_pol_min",
+          "type": "min_allocation",
+          "value": 23.0,
+          "reference_role": null,
+          "nl_clause": "Policy Score requires at least 23 GPU_hours for commercial policy classifiers."
+        },
+        {
+          "constraint_id": "hc_pol_over_query",
+          "type": "min_diff_over_role",
+          "value": -3.0,
+          "reference_role": "query_serve",
+          "nl_clause": "Policy Score must stay within 3 GPU_hours of Query Serve; the floor is Query Serve minus 3."
+        },
+        {
+          "constraint_id": "hc_pol_max",
+          "type": "max_allocation",
+          "value": 26.0,
+          "reference_role": null,
+          "nl_clause": "Policy Score cannot exceed 26 GPU_hours this week."
+        }
+      ],
+      "soft_preference": {
+        "target": 24.0,
+        "weight": 1.0
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_query_unless",
+      "trigger_role": "query_serve",
+      "trigger_op": "gt",
+      "trigger_value": 26.0,
+      "effect_role": "index_rebuild",
+      "effect_type": "min_allocation",
+      "effect_value": 36.0,
+      "nl_clause": "Unless Query Serve stays at or below 26 GPU_hours, Index Rebuild must receive at least 36 GPU_hours to refresh the matching shards."
+    },
+    {
+      "exception_id": "exc_policy_cascade",
+      "trigger_role": "policy_score",
+      "trigger_op": "gte",
+      "trigger_value": 24.0,
+      "effect_role": "query_serve",
+      "effect_type": "max_allocation",
+      "effect_value": 27.0,
+      "nl_clause": "If Policy Score is allocated at least 24 GPU_hours, Query Serve cannot exceed 27 GPU_hours because the shared inference pool is reserved."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "index_rebuild": 37.0,
+      "query_serve": 27.0,
+      "policy_score": 24.0
+    },
+    "social_welfare": 101.8,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "task_id": "v1_budget_easy_01",
+  "seed": 1101,
+  "domain": "corporate_budget",
+  "difficulty": "easy",
+  "title": "Annual Shared Services Operating Budget",
+  "resource_unit": "kUSD",
+  "shared_cap": 120.0,
+  "roles": [
+    {
+      "role_id": "finance_ops",
+      "display_name": "Finance Operations",
+      "aliases": [
+        "Finance",
+        "FinOps"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_fin_min",
+          "type": "min_allocation",
+          "value": 30.0,
+          "reference_role": null,
+          "nl_clause": "Finance Operations must receive at least 30 kUSD to keep ledger close and vendor payments on schedule."
+        }
+      ],
+      "soft_preference": {
+        "target": 42.0,
+        "weight": 1.1
+      }
+    },
+    {
+      "role_id": "people_ops",
+      "display_name": "People Operations",
+      "aliases": [
+        "People",
+        "HR"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_people_min",
+          "type": "min_allocation",
+          "value": 25.0,
+          "reference_role": null,
+          "nl_clause": "People Operations must receive at least 25 kUSD for recruiting retainers and payroll vendors."
+        },
+        {
+          "constraint_id": "hc_people_max",
+          "type": "max_allocation",
+          "value": 50.0,
+          "reference_role": null,
+          "nl_clause": "People Operations cannot exceed 50 kUSD under the annual overhead policy."
+        }
+      ],
+      "soft_preference": {
+        "target": 36.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "workplace",
+      "display_name": "Workplace Services",
+      "aliases": [
+        "Workplace",
+        "Facilities"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_work_min",
+          "type": "min_allocation",
+          "value": 20.0,
+          "reference_role": null,
+          "nl_clause": "Workplace Services must receive at least 20 kUSD for lease service charges."
+        }
+      ],
+      "soft_preference": {
+        "target": 32.0,
+        "weight": 0.9
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_people_hiring_surge",
+      "trigger_role": "people_ops",
+      "trigger_op": "gt",
+      "trigger_value": 40.0,
+      "effect_role": "finance_ops",
+      "effect_type": "min_allocation",
+      "effect_value": 34.0,
+      "nl_clause": "If People Operations receives strictly more than 40 kUSD, Finance Operations must receive at least 34 kUSD to staff the extra hiring controls."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "finance_ops": 42.0,
+      "people_ops": 36.0,
+      "workplace": 32.0
+    },
+    "social_welfare": 111.0,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

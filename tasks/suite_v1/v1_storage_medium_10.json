@@ -1,0 +1,107 @@
+{
+  "task_id": "v1_storage_medium_10",
+  "seed": 1210,
+  "domain": "commercial_storage",
+  "difficulty": "medium",
+  "title": "Warehouse and Cloud Storage Capacity Split",
+  "resource_unit": "TB",
+  "shared_cap": 180.0,
+  "roles": [
+    {
+      "role_id": "order_history",
+      "display_name": "Order History",
+      "aliases": [
+        "Orders"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_orders_min",
+          "type": "min_allocation",
+          "value": 50.0,
+          "reference_role": null,
+          "nl_clause": "Order History must receive at least 50 TB for statutory retention."
+        },
+        {
+          "constraint_id": "hc_orders_over_cdn",
+          "type": "min_diff_over_role",
+          "value": 8.0,
+          "reference_role": "cdn_logs",
+          "nl_clause": "Order History must receive at least 8 TB more than CDN Logs."
+        }
+      ],
+      "soft_preference": {
+        "target": 68.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "cdn_logs",
+      "display_name": "CDN Logs",
+      "aliases": [
+        "CDN",
+        "Logs"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_cdn_min",
+          "type": "min_allocation",
+          "value": 28.0,
+          "reference_role": null,
+          "nl_clause": "CDN Logs must receive at least 28 TB for the rolling 90-day window."
+        },
+        {
+          "constraint_id": "hc_cdn_max",
+          "type": "max_allocation",
+          "value": 55.0,
+          "reference_role": null,
+          "nl_clause": "CDN Logs cannot exceed 55 TB this quarter."
+        }
+      ],
+      "soft_preference": {
+        "target": 40.0,
+        "weight": 0.9
+      }
+    },
+    {
+      "role_id": "ml_datasets",
+      "display_name": "ML Datasets",
+      "aliases": [
+        "Datasets"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_ml_min",
+          "type": "min_allocation",
+          "value": 36.0,
+          "reference_role": null,
+          "nl_clause": "ML Datasets must receive at least 36 TB for the active training corpus."
+        }
+      ],
+      "soft_preference": {
+        "target": 52.0,
+        "weight": 1.1
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_cdn_peak",
+      "trigger_role": "cdn_logs",
+      "trigger_op": "gte",
+      "trigger_value": 42.0,
+      "effect_role": "ml_datasets",
+      "effect_type": "min_allocation",
+      "effect_value": 40.0,
+      "nl_clause": "If CDN Logs are allocated at least 42 TB, ML Datasets must receive at least 40 TB to retain the matching feature extracts."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "order_history": 68.0,
+      "cdn_logs": 40.0,
+      "ml_datasets": 52.0
+    },
+    "social_welfare": 174.8,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

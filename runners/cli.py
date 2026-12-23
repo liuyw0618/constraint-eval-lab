@@ -27,6 +27,12 @@ from runners.mock_runner import run_mock_suite
 from runners.negotiation_runner import required_negotiation_calls, run_negotiation
 from tasks.loader import DEFAULT_TASKS_DIR, load_all_tasks
 
+SUITE_DIRS = {
+    "core": DEFAULT_TASKS_DIR,
+    "adversarial": DEFAULT_TASKS_DIR / "adversarial",
+    "v1": DEFAULT_TASKS_DIR / "suite_v1",
+}
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -44,6 +50,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=DEFAULT_TASKS_DIR,
         help="Directory containing task JSON files.",
+    )
+    parser.add_argument(
+        "--suite",
+        choices=["core", "adversarial", "v1"],
+        default=None,
+        help="Shortcut task suite: core (default tasks), adversarial, or v1 (24-task suite).",
     )
     parser.add_argument(
         "--reports-dir",
@@ -89,6 +101,18 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=3,
         help="Negotiation rounds used only when --mode negotiate.",
+    )
+    parser.add_argument(
+        "--temperature",
+        type=float,
+        default=0.0,
+        help="Sampling temperature shared by every live provider. Defaults to 0.0.",
+    )
+    parser.add_argument(
+        "--max-output-tokens",
+        type=int,
+        default=2048,
+        help="Maximum output tokens shared by every live provider. Defaults to 2048.",
     )
     return parser
 
@@ -138,9 +162,10 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--seeds requires integers separated by spaces or commas")
         if len(set(seeds)) != len(seeds):
             parser.error("--seeds requires distinct integers")
-    tasks = load_all_tasks(args.tasks_dir)
+    tasks_dir = SUITE_DIRS[args.suite] if args.suite else args.tasks_dir
+    tasks = load_all_tasks(tasks_dir)
     if not tasks:
-        raise SystemExit(f"No task JSON files found in {args.tasks_dir}")
+        raise SystemExit(f"No task JSON files found in {tasks_dir}")
 
     dry_run = (not args.live) or args.dry_run
     interrupted: list[dict] = []
@@ -162,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
                 model_name=args.model,
                 dry_run=dry_run,
                 max_calls=max_calls,
+                temperature=args.temperature,
+                max_output_tokens=args.max_output_tokens,
             )
         )
         runs = []

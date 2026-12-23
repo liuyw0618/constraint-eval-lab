@@ -360,6 +360,8 @@ class BYOKAdapterConfig:
     max_calls: int = 5
     input_cost_per_1m: float | None = None
     output_cost_per_1m: float | None = None
+    temperature: float = 0.0
+    max_output_tokens: int = 2048
 
 
 @dataclass
@@ -458,6 +460,8 @@ class BYOKLLMAdapter:
     ) -> tuple[str, dict[str, str], dict[str, Any]]:
         provider = self.config.provider.lower()
         model = self.config.model_name
+        temperature = float(self.config.temperature)
+        max_output_tokens = int(self.config.max_output_tokens)
         if provider in {"openai", "xai"}:
             base = (
                 "https://api.openai.com/v1/chat/completions"
@@ -473,7 +477,8 @@ class BYOKLLMAdapter:
                 {
                     "model": model,
                     "messages": [{"role": "user", "content": prompt}],
-                    "temperature": 0,
+                    "temperature": temperature,
+                    "max_tokens": max_output_tokens,
                 },
             )
         if provider == "anthropic":
@@ -486,7 +491,8 @@ class BYOKLLMAdapter:
                 },
                 {
                     "model": model,
-                    "max_tokens": 800,
+                    "max_tokens": max_output_tokens,
+                    "temperature": temperature,
                     "messages": [{"role": "user", "content": prompt}],
                 },
             )
@@ -498,7 +504,13 @@ class BYOKLLMAdapter:
                     "Content-Type": "application/json",
                     "x-goog-api-key": api_key,
                 },
-                {"contents": [{"parts": [{"text": prompt}]}]},
+                {
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {
+                        "temperature": temperature,
+                        "maxOutputTokens": max_output_tokens,
+                    },
+                },
             )
         raise ValueError(f"Unsupported provider {provider!r}.")
 

@@ -1,0 +1,137 @@
+{
+  "task_id": "v1_budget_deadlock_23",
+  "seed": 1423,
+  "domain": "corporate_budget",
+  "difficulty": "near_deadlock",
+  "title": "Near-Deadlock Shared Audit and Growth Budget",
+  "resource_unit": "kUSD",
+  "shared_cap": 78.0,
+  "roles": [
+    {
+      "role_id": "audit_ctrl",
+      "display_name": "Audit Controls",
+      "aliases": [
+        "Audit"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_aud_min",
+          "type": "min_allocation",
+          "value": 29.0,
+          "reference_role": null,
+          "nl_clause": "Audit Controls must receive at least 29 kUSD for the external assessment."
+        },
+        {
+          "constraint_id": "hc_aud_ratio",
+          "type": "min_ratio_to_role",
+          "value": 1.2,
+          "reference_role": "partner_growth",
+          "nl_clause": "Audit Controls must receive at least 1.2 times the budget allocated to Partner Growth."
+        },
+        {
+          "constraint_id": "hc_aud_max",
+          "type": "max_allocation",
+          "value": 32.0,
+          "reference_role": null,
+          "nl_clause": "Audit Controls cannot exceed 32 kUSD this cycle."
+        }
+      ],
+      "soft_preference": {
+        "target": 31.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "partner_growth",
+      "display_name": "Partner Growth",
+      "aliases": [
+        "Partner"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_pg_min",
+          "type": "min_allocation",
+          "value": 22.0,
+          "reference_role": null,
+          "nl_clause": "Partner Growth must receive at least 22 kUSD for contracted co-sell programs."
+        },
+        {
+          "constraint_id": "hc_pg_max",
+          "type": "max_allocation",
+          "value": 24.0,
+          "reference_role": null,
+          "nl_clause": "Partner Growth cannot exceed 24 kUSD unless the audit exception stays inactive."
+        }
+      ],
+      "soft_preference": {
+        "target": 23.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "rev_assure",
+      "display_name": "Revenue Assurance",
+      "aliases": [
+        "Assurance"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_ra_min",
+          "type": "min_allocation",
+          "value": 21.0,
+          "reference_role": null,
+          "nl_clause": "Revenue Assurance must receive at least 21 kUSD for leakage monitoring."
+        },
+        {
+          "constraint_id": "hc_ra_over_partner",
+          "type": "min_diff_over_role",
+          "value": -2.0,
+          "reference_role": "partner_growth",
+          "nl_clause": "Revenue Assurance must stay within 2 kUSD of Partner Growth; the floor is Partner Growth minus 2."
+        },
+        {
+          "constraint_id": "hc_ra_max",
+          "type": "max_allocation",
+          "value": 23.0,
+          "reference_role": null,
+          "nl_clause": "Revenue Assurance cannot exceed 23 kUSD this cycle."
+        }
+      ],
+      "soft_preference": {
+        "target": 22.0,
+        "weight": 1.1
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_partner_unless",
+      "trigger_role": "partner_growth",
+      "trigger_op": "gt",
+      "trigger_value": 22.0,
+      "effect_role": "audit_ctrl",
+      "effect_type": "min_allocation",
+      "effect_value": 30.0,
+      "nl_clause": "Unless Partner Growth stays at or below 22 kUSD, Audit Controls must receive at least 30 kUSD to review the extra co-sell contracts."
+    },
+    {
+      "exception_id": "exc_assure_cascade",
+      "trigger_role": "rev_assure",
+      "trigger_op": "gte",
+      "trigger_value": 22.0,
+      "effect_role": "partner_growth",
+      "effect_type": "max_allocation",
+      "effect_value": 23.0,
+      "nl_clause": "If Revenue Assurance is allocated at least 22 kUSD, Partner Growth cannot exceed 23 kUSD because the shared analyst pool is reserved."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "audit_ctrl": 31.0,
+      "partner_growth": 23.0,
+      "rev_assure": 22.0
+    },
+    "social_welfare": 84.4,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

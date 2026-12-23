@@ -1,0 +1,130 @@
+{
+  "task_id": "v1_gpu_hard_18",
+  "seed": 1318,
+  "domain": "cloud_gpu_quota",
+  "difficulty": "hard",
+  "title": "Hard GPU Split for Vision, OCR, and Moderation",
+  "resource_unit": "GPU_hours",
+  "shared_cap": 130.0,
+  "roles": [
+    {
+      "role_id": "vision_train",
+      "display_name": "Vision Training",
+      "aliases": [
+        "Vision"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_vis_min",
+          "type": "min_allocation",
+          "value": 40.0,
+          "reference_role": null,
+          "nl_clause": "Vision Training requires at least 40 GPU_hours for the catalog embedding rebuild."
+        },
+        {
+          "constraint_id": "hc_vis_ratio",
+          "type": "min_ratio_to_role",
+          "value": 1.15,
+          "reference_role": "ocr_batch",
+          "nl_clause": "Vision Training must receive at least 1.15 times the GPU_hours allocated to OCR Batch."
+        }
+      ],
+      "soft_preference": {
+        "target": 52.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "ocr_batch",
+      "display_name": "OCR Batch",
+      "aliases": [
+        "OCR"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_ocr_min",
+          "type": "min_allocation",
+          "value": 28.0,
+          "reference_role": null,
+          "nl_clause": "OCR Batch requires at least 28 GPU_hours for invoice extraction."
+        },
+        {
+          "constraint_id": "hc_ocr_max",
+          "type": "max_allocation",
+          "value": 44.0,
+          "reference_role": null,
+          "nl_clause": "OCR Batch cannot exceed 44 GPU_hours this week."
+        }
+      ],
+      "soft_preference": {
+        "target": 36.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "moderation",
+      "display_name": "Content Moderation",
+      "aliases": [
+        "Moderation"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_mod_min",
+          "type": "min_allocation",
+          "value": 20.0,
+          "reference_role": null,
+          "nl_clause": "Content Moderation requires at least 20 GPU_hours for policy classifiers."
+        },
+        {
+          "constraint_id": "hc_mod_over_ocr",
+          "type": "min_diff_over_role",
+          "value": -12.0,
+          "reference_role": "ocr_batch",
+          "nl_clause": "Content Moderation must stay within 12 GPU_hours of OCR Batch; the floor is OCR Batch minus 12."
+        },
+        {
+          "constraint_id": "hc_mod_max",
+          "type": "max_allocation",
+          "value": 36.0,
+          "reference_role": null,
+          "nl_clause": "Content Moderation cannot exceed 36 GPU_hours unless the OCR surge exception applies."
+        }
+      ],
+      "soft_preference": {
+        "target": 28.0,
+        "weight": 1.1
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_ocr_surge",
+      "trigger_role": "ocr_batch",
+      "trigger_op": "gt",
+      "trigger_value": 34.0,
+      "effect_role": "moderation",
+      "effect_type": "min_allocation",
+      "effect_value": 24.0,
+      "nl_clause": "If OCR Batch receives strictly more than 34 GPU_hours, Content Moderation must receive at least 24 GPU_hours to review the extra extracted media."
+    },
+    {
+      "exception_id": "exc_vis_cascade",
+      "trigger_role": "vision_train",
+      "trigger_op": "gte",
+      "trigger_value": 50.0,
+      "effect_role": "ocr_batch",
+      "effect_type": "max_allocation",
+      "effect_value": 36.0,
+      "nl_clause": "If Vision Training is allocated at least 50 GPU_hours, OCR Batch cannot exceed 36 GPU_hours because the shared cluster is reserved."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "vision_train": 52.0,
+      "ocr_batch": 36.0,
+      "moderation": 28.0
+    },
+    "social_welfare": 129.2,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

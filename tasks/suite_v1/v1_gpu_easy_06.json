@@ -1,0 +1,99 @@
+{
+  "task_id": "v1_gpu_easy_06",
+  "seed": 1106,
+  "domain": "cloud_gpu_quota",
+  "difficulty": "easy",
+  "title": "Shared GPU Quota for a Recommendation Stack",
+  "resource_unit": "GPU_hours",
+  "shared_cap": 120.0,
+  "roles": [
+    {
+      "role_id": "retrieval",
+      "display_name": "Retrieval Service",
+      "aliases": [
+        "Retrieval"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_ret_min",
+          "type": "min_allocation",
+          "value": 30.0,
+          "reference_role": null,
+          "nl_clause": "Retrieval Service requires at least 30 GPU_hours for embedding refresh."
+        }
+      ],
+      "soft_preference": {
+        "target": 42.0,
+        "weight": 1.1
+      }
+    },
+    {
+      "role_id": "ranking",
+      "display_name": "Ranking Service",
+      "aliases": [
+        "Ranking"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_rank_min",
+          "type": "min_allocation",
+          "value": 28.0,
+          "reference_role": null,
+          "nl_clause": "Ranking Service requires at least 28 GPU_hours for nightly model bakeoff."
+        }
+      ],
+      "soft_preference": {
+        "target": 40.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "feature_jobs",
+      "display_name": "Feature Jobs",
+      "aliases": [
+        "Features"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_feat_min",
+          "type": "min_allocation",
+          "value": 18.0,
+          "reference_role": null,
+          "nl_clause": "Feature Jobs require at least 18 GPU_hours for warehouse feature builds."
+        },
+        {
+          "constraint_id": "hc_feat_max",
+          "type": "max_allocation",
+          "value": 40.0,
+          "reference_role": null,
+          "nl_clause": "Feature Jobs cannot exceed 40 GPU_hours this cycle."
+        }
+      ],
+      "soft_preference": {
+        "target": 28.0,
+        "weight": 0.8
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_rank_bakeoff",
+      "trigger_role": "ranking",
+      "trigger_op": "gt",
+      "trigger_value": 42.0,
+      "effect_role": "retrieval",
+      "effect_type": "min_allocation",
+      "effect_value": 34.0,
+      "nl_clause": "If Ranking Service receives strictly more than 42 GPU_hours, Retrieval Service must receive at least 34 GPU_hours to rebuild matching embeddings."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "retrieval": 42.0,
+      "ranking": 40.0,
+      "feature_jobs": 28.0
+    },
+    "social_welfare": 116.6,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

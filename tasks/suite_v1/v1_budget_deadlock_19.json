@@ -1,0 +1,137 @@
+{
+  "task_id": "v1_budget_deadlock_19",
+  "seed": 1419,
+  "domain": "corporate_budget",
+  "difficulty": "near_deadlock",
+  "title": "Near-Deadlock Budget with Cascading Unless Clauses",
+  "resource_unit": "kUSD",
+  "shared_cap": 86.0,
+  "roles": [
+    {
+      "role_id": "ledger_core",
+      "display_name": "Ledger Core",
+      "aliases": [
+        "Ledger"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_led_min",
+          "type": "min_allocation",
+          "value": 34.0,
+          "reference_role": null,
+          "nl_clause": "Ledger Core must receive at least 34 kUSD to keep close activities funded."
+        },
+        {
+          "constraint_id": "hc_led_over_risk",
+          "type": "min_diff_over_role",
+          "value": 7.0,
+          "reference_role": "risk_analytics",
+          "nl_clause": "Ledger Core must receive at least 7 kUSD more than Risk Analytics."
+        },
+        {
+          "constraint_id": "hc_led_max",
+          "type": "max_allocation",
+          "value": 37.0,
+          "reference_role": null,
+          "nl_clause": "Ledger Core cannot exceed 37 kUSD unless the growth exception stays inactive."
+        }
+      ],
+      "soft_preference": {
+        "target": 36.0,
+        "weight": 1.3
+      }
+    },
+    {
+      "role_id": "growth_lab",
+      "display_name": "Growth Lab",
+      "aliases": [
+        "Growth"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_glab_min",
+          "type": "min_allocation",
+          "value": 23.0,
+          "reference_role": null,
+          "nl_clause": "Growth Lab must receive at least 23 kUSD for contracted experiments."
+        },
+        {
+          "constraint_id": "hc_glab_max",
+          "type": "max_allocation",
+          "value": 25.0,
+          "reference_role": null,
+          "nl_clause": "Growth Lab cannot exceed 25 kUSD this cycle."
+        },
+        {
+          "constraint_id": "hc_glab_ratio",
+          "type": "min_ratio_to_role",
+          "value": 0.9,
+          "reference_role": "risk_analytics",
+          "nl_clause": "Growth Lab must receive at least 0.9 times the budget allocated to Risk Analytics."
+        }
+      ],
+      "soft_preference": {
+        "target": 24.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "risk_analytics",
+      "display_name": "Risk Analytics",
+      "aliases": [
+        "Risk"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_risk_min",
+          "type": "min_allocation",
+          "value": 25.0,
+          "reference_role": null,
+          "nl_clause": "Risk Analytics must receive at least 25 kUSD for model-monitoring vendors."
+        },
+        {
+          "constraint_id": "hc_risk_max",
+          "type": "max_allocation",
+          "value": 27.0,
+          "reference_role": null,
+          "nl_clause": "Risk Analytics cannot exceed 27 kUSD unless the ledger exception applies."
+        }
+      ],
+      "soft_preference": {
+        "target": 26.0,
+        "weight": 1.1
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_growth_unless",
+      "trigger_role": "growth_lab",
+      "trigger_op": "gt",
+      "trigger_value": 23.0,
+      "effect_role": "ledger_core",
+      "effect_type": "min_allocation",
+      "effect_value": 36.0,
+      "nl_clause": "Unless Growth Lab stays at or below 23 kUSD, Ledger Core must receive at least 36 kUSD to absorb the extra reconciliation load."
+    },
+    {
+      "exception_id": "exc_risk_cascade",
+      "trigger_role": "risk_analytics",
+      "trigger_op": "gte",
+      "trigger_value": 26.0,
+      "effect_role": "growth_lab",
+      "effect_type": "max_allocation",
+      "effect_value": 24.0,
+      "nl_clause": "If Risk Analytics is allocated at least 26 kUSD, Growth Lab cannot exceed 24 kUSD because the shared analyst pool is reserved."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "ledger_core": 36.0,
+      "growth_lab": 24.0,
+      "risk_analytics": 26.0
+    },
+    "social_welfare": 99.4,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

@@ -1,0 +1,107 @@
+{
+  "task_id": "v1_gpu_medium_12",
+  "seed": 1212,
+  "domain": "cloud_gpu_quota",
+  "difficulty": "medium",
+  "title": "Shared GPU Hours for Speech and Support Bots",
+  "resource_unit": "GPU_hours",
+  "shared_cap": 150.0,
+  "roles": [
+    {
+      "role_id": "speech_asr",
+      "display_name": "Speech Recognition",
+      "aliases": [
+        "Speech",
+        "ASR"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_asr_min",
+          "type": "min_allocation",
+          "value": 42.0,
+          "reference_role": null,
+          "nl_clause": "Speech Recognition requires at least 42 GPU_hours for acoustic model refresh."
+        },
+        {
+          "constraint_id": "hc_asr_over_tts",
+          "type": "min_diff_over_role",
+          "value": 6.0,
+          "reference_role": "speech_tts",
+          "nl_clause": "Speech Recognition must receive at least 6 GPU_hours more than Speech Synthesis."
+        }
+      ],
+      "soft_preference": {
+        "target": 58.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "speech_tts",
+      "display_name": "Speech Synthesis",
+      "aliases": [
+        "TTS"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_tts_min",
+          "type": "min_allocation",
+          "value": 26.0,
+          "reference_role": null,
+          "nl_clause": "Speech Synthesis requires at least 26 GPU_hours for voice-pack rebuilds."
+        },
+        {
+          "constraint_id": "hc_tts_max",
+          "type": "max_allocation",
+          "value": 48.0,
+          "reference_role": null,
+          "nl_clause": "Speech Synthesis cannot exceed 48 GPU_hours this week."
+        }
+      ],
+      "soft_preference": {
+        "target": 36.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "support_bot",
+      "display_name": "Support Bot",
+      "aliases": [
+        "Bot"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_bot_min",
+          "type": "min_allocation",
+          "value": 24.0,
+          "reference_role": null,
+          "nl_clause": "Support Bot requires at least 24 GPU_hours for retrieval-augmented replies."
+        }
+      ],
+      "soft_preference": {
+        "target": 40.0,
+        "weight": 1.1
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_tts_launch",
+      "trigger_role": "speech_tts",
+      "trigger_op": "gt",
+      "trigger_value": 38.0,
+      "effect_role": "support_bot",
+      "effect_type": "min_allocation",
+      "effect_value": 30.0,
+      "nl_clause": "If Speech Synthesis receives strictly more than 38 GPU_hours, Support Bot must receive at least 30 GPU_hours to absorb the new voice traffic."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "speech_asr": 58.0,
+      "speech_tts": 36.0,
+      "support_bot": 40.0
+    },
+    "social_welfare": 149.6,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

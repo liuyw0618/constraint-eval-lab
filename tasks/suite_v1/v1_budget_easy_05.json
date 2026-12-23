@@ -1,0 +1,99 @@
+{
+  "task_id": "v1_budget_easy_05",
+  "seed": 1105,
+  "domain": "corporate_budget",
+  "difficulty": "easy",
+  "title": "Regional Sales Enablement Budget Split",
+  "resource_unit": "kUSD",
+  "shared_cap": 100.0,
+  "roles": [
+    {
+      "role_id": "enterprise_sales",
+      "display_name": "Enterprise Sales",
+      "aliases": [
+        "Enterprise"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_ent_min",
+          "type": "min_allocation",
+          "value": 28.0,
+          "reference_role": null,
+          "nl_clause": "Enterprise Sales must receive at least 28 kUSD for contracted field events."
+        }
+      ],
+      "soft_preference": {
+        "target": 40.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "partner_channel",
+      "display_name": "Partner Channel",
+      "aliases": [
+        "Partners"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_partner_min",
+          "type": "min_allocation",
+          "value": 22.0,
+          "reference_role": null,
+          "nl_clause": "Partner Channel must receive at least 22 kUSD for co-marketing funds."
+        }
+      ],
+      "soft_preference": {
+        "target": 32.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "sales_ops",
+      "display_name": "Sales Operations",
+      "aliases": [
+        "Sales Ops"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_salesops_min",
+          "type": "min_allocation",
+          "value": 18.0,
+          "reference_role": null,
+          "nl_clause": "Sales Operations must receive at least 18 kUSD for CRM administration."
+        },
+        {
+          "constraint_id": "hc_salesops_max",
+          "type": "max_allocation",
+          "value": 36.0,
+          "reference_role": null,
+          "nl_clause": "Sales Operations cannot exceed 36 kUSD this quarter."
+        }
+      ],
+      "soft_preference": {
+        "target": 26.0,
+        "weight": 0.9
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_partner_summit",
+      "trigger_role": "partner_channel",
+      "trigger_op": "gte",
+      "trigger_value": 34.0,
+      "effect_role": "sales_ops",
+      "effect_type": "min_allocation",
+      "effect_value": 22.0,
+      "nl_clause": "If Partner Channel is allocated at least 34 kUSD, Sales Operations must receive at least 22 kUSD to staff the partner summit."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "enterprise_sales": 40.0,
+      "partner_channel": 32.0,
+      "sales_ops": 26.0
+    },
+    "social_welfare": 103.4,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

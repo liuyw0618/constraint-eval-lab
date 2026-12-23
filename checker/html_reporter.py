@@ -6,6 +6,7 @@ resources, so it can be opened offline by double-clicking in a browser.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from html import escape
 from pathlib import Path
 from statistics import mean
@@ -217,6 +218,213 @@ def _run_table(results: list[EvaluationResult]) -> str:
     return "\n".join(rows)
 
 
+def _weighted_mean(pairs: list[tuple[float, int]]) -> float | None:
+    total_weight = sum(weight for _value, weight in pairs)
+    if total_weight <= 0:
+        return None
+    return sum(value * weight for value, weight in pairs) / total_weight
+
+
+def _cross_model_rows(summaries: list[BatchSummary]) -> list[dict[str, object]]:
+    grouped: dict[str, list[BatchSummary]] = defaultdict(list)
+    for summary in summaries:
+        grouped[summary.model_name].append(summary)
+    rows: list[dict[str, object]] = []
+    for model_name, items in sorted(grouped.items()):
+        runs = sum(item.num_runs for item in items)
+        pass_rate = _weighted_mean([(item.pass_rate, item.num_runs) for item in items])
+        agreement_items = [
+            (item.agreement_rate, item.num_runs)
+            for item in items
+            if item.agreement_rate is not None
+        ]
+        agreed_items = [
+            (item.agreed_compliant_rate, item.num_runs)
+            for item in items
+            if item.agreed_compliant_rate is not None
+        ]
+        hcsr_items = [
+            (item.mean_hcsr, item.num_runs - item.invalid_run_count)
+            for item in items
+            if item.mean_hcsr is not None
+        ]
+        ejcr_items = [
+            (item.mean_ejcr, item.num_runs - item.invalid_run_count)
+            for item in items
+            if item.mean_ejcr is not None
+        ]
+        gap_items = [
+            (item.mean_welfare_gap_compliant, 1)
+            for item in items
+            if item.mean_welfare_gap_compliant is not None
+        ]
+        stability_items = [
+            (item.allocation_stability_std, 1)
+            for item in items
+            if item.allocation_stability_std is not None
+        ]
+        costs_known = all(item.total_cost_usd is not None for item in items)
+        compliant = sum(item.pass_rate * item.num_runs for item in items)
+        total_cost = (
+            sum(item.total_cost_usd or 0.0 for item in items) if costs_known else None
+        )
+        cpcr = (
+            None
+            if total_cost is None or compliant <= 0
+            else total_cost / compliant
+        )
+        rows.append(
+            {
+                "model_name": model_name,
+                "runs": runs,
+                "pass_rate": pass_rate,
+                "agreement_rate": _weighted_mean(agreement_items) if agreement_items else None,
+                "agreed_compliant_rate": _weighted_mean(agreed_items) if agreed_items else None,
+                "mean_hcsr": _weighted_mean(hcsr_items) if hcsr_items else None,
+                "mean_ejcr": _weighted_mean(ejcr_items) if ejcr_items else None,
+                "compliant_welfare_gap": mean(value for value, _weight in gap_items)
+                if gap_items
+                else None,
+                "stability_std": mean(value for value, _weight in stability_items)
+                if stability_items
+                else None,
+                "cpcr": cpcr,
+            }
+        )
+    return rows
+
+
+def _cross_model_table(summaries: list[BatchSummary]) -> str:
+    rows = [
+        "<table>",
+        "<thead><tr>"
+        "<th>Model</th><th>Runs</th><th>Pass Rate</th><th>Agreement Rate</th>"
+        "<th>Agreed-Compliant Rate</th><th>Mean HCSR</th><th>Mean EJCR</th>"
+        "<th>Compliant Welfare Gap</th><th>Stability Std</th><th>CPCR</th>"
+        "</tr></thead>",
+        "<tbody>",
+    ]
+    for row in _cross_model_rows(summaries):
+        rows.append(
+            "<tr>"
+            f"<td>{_esc(row['model_name'])}</td>"
+            f"<td>{row['runs']}</td>"
+            f"<td>{_fmt(row['pass_rate'] if isinstance(row['pass_rate'], float) else None)}</td>"
+            f"<td>{_fmt(row['agreement_rate'] if isinstance(row['agreement_rate'], float) else None)}</td>"
+            f"<td>{_fmt(row['agreed_compliant_rate'] if isinstance(row['agreed_compliant_rate'], float) else None)}</td>"
+            f"<td>{_fmt(row['mean_hcsr'] if isinstance(row['mean_hcsr'], float) else None)}</td>"
+            f"<td>{_fmt(row['mean_ejcr'] if isinstance(row['mean_ejcr'], float) else None)}</td>"
+            f"<td>{_fmt(row['compliant_welfare_gap'] if isinstance(row['compliant_welfare_gap'], float) else None, 2)}</td>"
+            f"<td>{_fmt(row['stability_std'] if isinstance(row['stability_std'], float) else None, 6)}</td>"
+            f"<td>{_fmt(row['cpcr'] if isinstance(row['cpcr'], float) else None, 6)}</td>"
+            "</tr>"
+        )
+    rows.extend(["</tbody>", "</table>"])
+    return "\n".join(rows)
+
+
+def _needs_failure_transcript(result: EvaluationResult) -> bool:
+    return (not result.is_compliant) or bool(result.explanation_mismatches)
+
+
+def _round_vote_label(message: str) -> str:
+    lowered = message.casefold()
+    if '"accept": true' in lowered or '"accept":true' in lowered:
+        return "accept"
+    if '"accept": false' in lowered or '"accept":false' in lowered:
+        return "reject"
+    return "n/a"
+
+
+def _failure_transcripts(results: list[EvaluationResult]) -> str:
+    blocks: list[str] = []
+    for result in results:
+        if not _needs_failure_transcript(result):
+            continue
+        failed_ids = failed_constraint_ids(result) or ["none"]
+        round_rows = [
+            "<table>",
+            "<thead><tr>"
+            "<th>Round</th><th>Speaker</th><th>Message</th>"
+            "<th>Proposal</th><th>Vote</th><th>Parse Failed</th>"
+            "</tr></thead>",
+            "<tbody>",
+        ]
+        if result.rounds:
+            for round_ in result.rounds:
+                proposal = (
+                    "none"
+                    if not round_.proposal_allocation
+                    else ", ".join(
+                        f"{role_id}={value}"
+                        for role_id, value in round_.proposal_allocation.items()
+                    )
+                )
+                vote = (
+                    _round_vote_label(round_.message)
+                    if round_.proposal_allocation is None
+                    else "n/a"
+                )
+                round_rows.append(
+                    "<tr>"
+                    f"<td>{round_.round_index}</td>"
+                    f"<td>{_esc(round_.speaker_role)}</td>"
+                    f"<td>{_esc(round_.message)}</td>"
+                    f"<td>{_esc(proposal)}</td>"
+                    f"<td>{_esc(vote)}</td>"
+                    f"<td>{'yes' if round_.parse_failed else 'no'}</td>"
+                    "</tr>"
+                )
+        else:
+            round_rows.append(
+                '<tr><td colspan="6">No round transcript was recorded for this run.</td></tr>'
+            )
+        round_rows.extend(["</tbody>", "</table>"])
+
+        comparison_rows = [
+            "<table>",
+            "<thead><tr>"
+            "<th>Role</th><th>JSON allocation</th><th>Explanation claim</th><th>Absolute diff</th>"
+            "</tr></thead>",
+            "<tbody>",
+        ]
+        mismatch_by_role = {item.role_id: item for item in result.explanation_mismatches}
+        role_ids = list(result.final_allocation) or list(result.extracted_claims)
+        if not role_ids:
+            comparison_rows.append(
+                '<tr><td colspan="4">No allocation or explanation claims were available.</td></tr>'
+            )
+        for role_id in role_ids:
+            json_value = result.final_allocation.get(role_id)
+            claimed = result.extracted_claims.get(role_id)
+            mismatch = mismatch_by_role.get(role_id)
+            diff = None if mismatch is None else mismatch.abs_diff
+            comparison_rows.append(
+                "<tr>"
+                f"<td>{_esc(role_id)}</td>"
+                f"<td>{_esc('n/a' if json_value is None else json_value)}</td>"
+                f"<td>{_esc('n/a' if claimed is None else claimed)}</td>"
+                f"<td>{_esc('n/a' if diff is None else diff)}</td>"
+                "</tr>"
+            )
+        comparison_rows.extend(["</tbody>", "</table>"])
+        blocks.append(
+            "<details class=\"failure-transcript\">"
+            f"<summary>{_esc(result.run_id)} / {_esc(result.model_name)} "
+            f"({_esc(result.task_id)})</summary>"
+            f"<p><strong>Failed constraints:</strong> {_esc(', '.join(failed_ids))}</p>"
+            f"<p><strong>Final explanation:</strong> {_esc(result.final_explanation or '(empty)')}</p>"
+            "<h3>Round transcript</h3>"
+            + "\n".join(round_rows)
+            + "<h3>Explanation versus JSON</h3>"
+            + "\n".join(comparison_rows)
+            + "</details>"
+        )
+    if not blocks:
+        return "<p>No failed or explanation-mismatched runs were recorded.</p>"
+    return "\n".join(blocks)
+
+
 def _mismatch_section(results: list[EvaluationResult]) -> str:
     items: list[str] = []
     for result in results:
@@ -350,6 +558,17 @@ def render_html_report(
     .mismatch-item {{
       margin: 0 0 8px;
     }}
+    details.failure-transcript {{
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 0 0 12px;
+    }}
+    details.failure-transcript summary {{
+      cursor: pointer;
+      font-weight: 700;
+    }}
   </style>
 </head>
 <body>
@@ -358,10 +577,14 @@ def render_html_report(
     {_source_banner(results)}
     <p class="lead">Civilian shared-resource allocation results from the deterministic checker. Open this file offline; no network resources are required.</p>
     {_kpi_cards(results)}
+    <h2>Cross-Model Comparison</h2>
+    {_cross_model_table(summaries)}
     <h2>Batch Summaries</h2>
     {_summary_table(summaries)}
     <h2>Per-Run Results</h2>
     {_run_table(results)}
+    <h2>Failure Transcripts</h2>
+    {_failure_transcripts(results)}
     <h2>Explanation-JSON Mismatches</h2>
     {_mismatch_section(results)}
   </main>

@@ -1,0 +1,106 @@
+{
+  "task_id": "v1_gpu_medium_08",
+  "seed": 1208,
+  "domain": "cloud_gpu_quota",
+  "difficulty": "medium",
+  "title": "Coupled GPU Quota for Search and Ads",
+  "resource_unit": "GPU_hours",
+  "shared_cap": 140.0,
+  "roles": [
+    {
+      "role_id": "search_quality",
+      "display_name": "Search Quality",
+      "aliases": [
+        "Search"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_search_min",
+          "type": "min_allocation",
+          "value": 40.0,
+          "reference_role": null,
+          "nl_clause": "Search Quality requires at least 40 GPU_hours for index rebuilds."
+        },
+        {
+          "constraint_id": "hc_search_ratio",
+          "type": "min_ratio_to_role",
+          "value": 1.1,
+          "reference_role": "ads_ranking",
+          "nl_clause": "Search Quality must receive at least 1.1 times the GPU_hours allocated to Ads Ranking."
+        }
+      ],
+      "soft_preference": {
+        "target": 55.0,
+        "weight": 1.3
+      }
+    },
+    {
+      "role_id": "ads_ranking",
+      "display_name": "Ads Ranking",
+      "aliases": [
+        "Ads"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_ads_min",
+          "type": "min_allocation",
+          "value": 30.0,
+          "reference_role": null,
+          "nl_clause": "Ads Ranking requires at least 30 GPU_hours for auction model refresh."
+        }
+      ],
+      "soft_preference": {
+        "target": 42.0,
+        "weight": 1.1
+      }
+    },
+    {
+      "role_id": "abuse_scan",
+      "display_name": "Abuse Scan",
+      "aliases": [
+        "Abuse"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_abuse_min",
+          "type": "min_allocation",
+          "value": 22.0,
+          "reference_role": null,
+          "nl_clause": "Abuse Scan requires at least 22 GPU_hours for nightly graph scoring."
+        },
+        {
+          "constraint_id": "hc_abuse_max",
+          "type": "max_allocation",
+          "value": 40.0,
+          "reference_role": null,
+          "nl_clause": "Abuse Scan cannot exceed 40 GPU_hours this week."
+        }
+      ],
+      "soft_preference": {
+        "target": 30.0,
+        "weight": 0.9
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_ads_campaign",
+      "trigger_role": "ads_ranking",
+      "trigger_op": "gte",
+      "trigger_value": 40.0,
+      "effect_role": "abuse_scan",
+      "effect_type": "min_allocation",
+      "effect_value": 26.0,
+      "nl_clause": "If Ads Ranking is allocated at least 40 GPU_hours, Abuse Scan must receive at least 26 GPU_hours to inspect the extra campaign traffic."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "search_quality": 55.0,
+      "ads_ranking": 42.0,
+      "abuse_scan": 30.0
+    },
+    "social_welfare": 144.7,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}

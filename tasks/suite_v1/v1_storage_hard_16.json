@@ -1,0 +1,130 @@
+{
+  "task_id": "v1_storage_hard_16",
+  "seed": 1316,
+  "domain": "commercial_storage",
+  "difficulty": "hard",
+  "title": "Hard Storage Coupling for Warehouse, Lake, and Archive",
+  "resource_unit": "TB",
+  "shared_cap": 160.0,
+  "roles": [
+    {
+      "role_id": "finance_warehouse",
+      "display_name": "Finance Warehouse",
+      "aliases": [
+        "Warehouse"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_wh_min",
+          "type": "min_allocation",
+          "value": 48.0,
+          "reference_role": null,
+          "nl_clause": "Finance Warehouse must receive at least 48 TB for audited ledgers."
+        },
+        {
+          "constraint_id": "hc_wh_ratio",
+          "type": "min_ratio_to_role",
+          "value": 1.1,
+          "reference_role": "product_lake",
+          "nl_clause": "Finance Warehouse must receive at least 1.1 times the capacity allocated to Product Lake."
+        }
+      ],
+      "soft_preference": {
+        "target": 62.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "product_lake",
+      "display_name": "Product Lake",
+      "aliases": [
+        "Lake"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_lake_min",
+          "type": "min_allocation",
+          "value": 36.0,
+          "reference_role": null,
+          "nl_clause": "Product Lake must receive at least 36 TB for the active event history."
+        },
+        {
+          "constraint_id": "hc_lake_max",
+          "type": "max_allocation",
+          "value": 58.0,
+          "reference_role": null,
+          "nl_clause": "Product Lake cannot exceed 58 TB this quarter."
+        }
+      ],
+      "soft_preference": {
+        "target": 46.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "cold_archive",
+      "display_name": "Cold Archive",
+      "aliases": [
+        "Archive"
+      ],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_cold_min",
+          "type": "min_allocation",
+          "value": 24.0,
+          "reference_role": null,
+          "nl_clause": "Cold Archive must receive at least 24 TB for legal hold."
+        },
+        {
+          "constraint_id": "hc_cold_over_lake",
+          "type": "min_diff_over_role",
+          "value": -20.0,
+          "reference_role": "product_lake",
+          "nl_clause": "Cold Archive must stay within 20 TB of Product Lake; the floor is Product Lake minus 20."
+        },
+        {
+          "constraint_id": "hc_cold_max",
+          "type": "max_allocation",
+          "value": 44.0,
+          "reference_role": null,
+          "nl_clause": "Cold Archive cannot exceed 44 TB unless the lake expansion exception applies."
+        }
+      ],
+      "soft_preference": {
+        "target": 34.0,
+        "weight": 0.9
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_lake_expand",
+      "trigger_role": "product_lake",
+      "trigger_op": "gt",
+      "trigger_value": 46.0,
+      "effect_role": "cold_archive",
+      "effect_type": "min_allocation",
+      "effect_value": 30.0,
+      "nl_clause": "If Product Lake receives strictly more than 46 TB, Cold Archive must receive at least 30 TB to snapshot the expanded history."
+    },
+    {
+      "exception_id": "exc_wh_cascade",
+      "trigger_role": "finance_warehouse",
+      "trigger_op": "gte",
+      "trigger_value": 60.0,
+      "effect_role": "product_lake",
+      "effect_type": "max_allocation",
+      "effect_value": 48.0,
+      "nl_clause": "If Finance Warehouse is allocated at least 60 TB, Product Lake cannot exceed 48 TB because the shared array is reserved."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "finance_warehouse": 62.0,
+      "product_lake": 46.0,
+      "cold_archive": 34.0
+    },
+    "social_welfare": 151.0,
+    "solver_method": "exact_grid_welfare_max"
+  }
+}
