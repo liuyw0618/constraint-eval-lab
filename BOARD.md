@@ -30,17 +30,19 @@ Single civilian Python codebase driving four parallel tracks:
 | W2-05a | Track 1/3 | Self-contained static HTML evaluation report generator (`checker/html_reporter.py`) | `Grok` | Merged via `feat/grok-static-html` (`607f072`); `92 passed`; zero external CDN links |
 | W2-06 | Track 1 | Fix negotiation runner issues found in review (model-authored explanation, explicit `parse_failed`, intermediate-violation alignment, live token cost) | `Grok` | Merged via `feat/grok-w2-06-fixes` (`163dc62`); `103 passed` |
 | W2-04a | Track 3/5 | Draft `paper13/sections/03_methodology_and_metrics.md` + HTML demo walkthrough in `portfolio/case_study_outline.md` | `Claude` | Merged via PR #3 (`docs/claude-paper13-method`) |
+| W2-08 | Track 1/3 | Label scripted mock vs. live runs on static HTML report & display failed constraint IDs per failed row | `Grok` | Merged via `feat/grok-html-polish` (`f57ab0d`); `105 passed` |
+| W2-04b | Track 5 | Draft `SPEC.md` v0.2 additions (trajectory metrics, syntactic-failure & cost-accounting rules) | `Claude` | Merged via `docs/claude-spec-v02` |
 
 ## Doing
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
-| W2-04b | Track 5 | Draft `SPEC.md` v0.2 additions (trajectory metrics & syntactic-failure rules) + full one-pass code review of merged `W2-06` | `Claude` | Branch PR passes `pytest`; `SPEC.md`, `paper13/`, and code 100% aligned |
+| W2-09 | Track 1 | Align `checker/`, `runners/`, and reporters strictly to `SPEC.md` v0.2 (5 discrepancies + compliant intermediate-turn rule) | `Grok` | All 5 v0.2 discrepancies fixed with unit tests; `pytest` green |
 
 ## Todo (Wave 2 Queue — Quota-Balanced: Grok + Claude Primary)
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
-| W2-08 | Track 1/3 | Label scripted mock vs. live runs on static HTML report & display failed constraint IDs per failed row | `Grok` | Updated `checker/html_reporter.py` + `pytest` green |
+| W2-04c | Track 5 | Full one-pass code review of merged `W2-09` against `SPEC.md` v0.2 & `paper13/sections/03_methodology_and_metrics.md` | `Claude` | Review complete; zero spec-vs-code drift |
 | W2-07 | Track 4/5 | Save full transcripts and model versions for the 4-model pilot before publishing the teardown post or citing the pilot | `Human` | Transcripts stored in `local_zh/`, versions logged in `content/manual_4model_test_sheet.md` |
 | W2-03 | Track 5 | Verify primary PDFs for `lit_scan_wave1.md` & integrate verified citations into `paper13/` | `Human` / `Claude` | Remove `[VERIFY_SOURCE]` only after primary-source confirmation |
