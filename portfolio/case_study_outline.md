@@ -51,7 +51,7 @@ Checking the total alone would approve this plan. This is a constructed test cas
 
 ```text
 tasks/*.json ----> runners/ ----> checker/ ----> reports/
-constraints +      mock or        exact rules    JSONL, CSV,
+constraints +      mock or        exact rules    JSONL, CSV, HTML,
 predicates         dry-run        and metrics    Markdown, LaTeX
 ```
 
@@ -75,14 +75,31 @@ constraint-eval --mode mock --reports-dir /tmp/constraint-eval-demo
 
 The mock run needs no API key. It evaluates nine scripted runs over three tasks: three compliant and six deliberate failures.
 
+## Demo Artifact: Offline HTML Report
+
+Every evaluation also writes `eval_report.html`, a single file that opens in any browser. A committed sample is at `reports/eval_report.html`.
+
+- **Self-contained.** The styling is inline, with no scripts, external fonts, or CDN links. Opening the file makes no network requests.
+- **Reproducible.** Rerunning the default mock command produces a byte-identical file, so an unexpected difference signals a change in the code or tasks.
+- **Simple to share.** There is no server, database, or login.
+
+**Two-minute walkthrough:**
+
+1. Run the mock command above and open `/tmp/constraint-eval-demo/eval_report.html`.
+2. Start with the pass rate, 0.333, beside the mean HCSR, 0.891. The high average hides that two thirds of the runs are infeasible.
+3. Find `corp_budget_001_cap_overflow_s101`. Its EJCR is 1.000, but it fails: the explanation accurately reports an allocation that is over the cap.
+4. Scroll to the mismatch list for `corp_budget_001_sycophant_mismatch_s101`. The explanation claims 50 for Platform Engineering; the JSON says 32.
+
+**Say this up front:** the sample contains scripted runs with deliberate failures, not model results, and the page itself does not label them. It also omits which constraint failed; that detail is in `eval_results.jsonl`.
+
 ## Current Status
 
 | Working | Not yet done |
 | :--- | :--- |
-| Three validated tasks and all five metric groups | Live model calls |
-| Scripted passing and failing fixtures | Role-separated negotiation with private prompts |
+| Six validated tasks and all five metric groups | Validated runs with live models |
+| Role-separated negotiation runner, tested offline | Runner fixes found in review (`BOARD.md` W2-06) |
 | Automated tests, including a repository compliance gate | Measured model results: `[TBD]` |
-| Report export in four formats | Parser support for "moved from X to Y" phrasing |
+| Report export in five formats, including offline HTML | Parser accuracy on hand-labeled text: `[TBD]` |
 
 ## Interview Talking Points
 
