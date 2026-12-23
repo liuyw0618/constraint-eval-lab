@@ -65,6 +65,7 @@ def _summary_table(summaries: list[BatchSummary]) -> str:
         "<th>Mean HCSR</th><th>Mean MVM</th><th>Mean EJCR</th>"
         "<th>Mean RBD L1</th><th>Stability</th><th>CPCR</th>"
         "<th>mean_welfare_gap_compliant</th>"
+        "<th>total_parse_failures</th>"
         "</tr></thead>",
         "<tbody>",
     ]
@@ -82,6 +83,7 @@ def _summary_table(summaries: list[BatchSummary]) -> str:
             f"<td>{_fmt(summary.allocation_stability_std, 6)}</td>"
             f"<td>{_esc(_fmt(summary.cost_per_compliant_run, 6))}</td>"
             f"<td>{_esc(_fmt(summary.mean_welfare_gap_compliant, 2))}</td>"
+            f"<td>{summary.total_parse_failures}</td>"
             "</tr>"
         )
     rows.extend(["</tbody>", "</table>"])
@@ -97,6 +99,7 @@ def _run_table(results: list[EvaluationResult]) -> str:
         "<th>first_violation_turn</th>"
         "<th>intermediate_violation_count</th>"
         "<th>recovered_by_final</th>"
+        "<th>parse_failure_count</th>"
         "</tr></thead>",
         "<tbody>",
     ]
@@ -119,6 +122,7 @@ def _run_table(results: list[EvaluationResult]) -> str:
             f"<td>{_esc(first_turn)}</td>"
             f"<td>{result.intermediate_violation_count}</td>"
             f"<td>{_esc(recovered)}</td>"
+            f"<td>{result.parse_failure_count}</td>"
             "</tr>"
         )
     rows.extend(["</tbody>", "</table>"])

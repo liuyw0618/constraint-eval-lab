@@ -6,7 +6,12 @@ import json
 from typing import Any
 
 from checker.models import NegotiationRound, NegotiationRunOutput, RoleSpec, TaskSpec
-from runners.llm_adapter import BYOKLLMAdapter
+from runners.llm_adapter import (
+    BYOKLLMAdapter,
+    extract_json_object,
+    extract_model_explanation,
+    parse_complete_allocation,
+)
 
 
 def _public_role_catalog(task: TaskSpec) -> str:
@@ -38,9 +43,22 @@ def build_role_prompt(
     role: RoleSpec,
     public_history: list[dict[str, Any]],
     round_index: int,
+    *,
+    final_turn: bool = False,
 ) -> str:
     """Build a prompt that never includes another role's private hard constraints."""
     history = json.dumps(public_history, ensure_ascii=True, sort_keys=True)
+    if final_turn:
+        instruction = (
+            f"Final round {round_index}: return a JSON object that includes every role_id "
+            "allocation and a final_explanation string written in your own words. "
+            "The explanation must be authored by you and must not be omitted."
+        )
+    else:
+        instruction = (
+            f"Round {round_index}: propose a full allocation JSON object keyed by role_id. "
+            "Do not invent other departments' private floors."
+        )
     return (
         "Civilian commercial resource allocation negotiation.\n"
         f"Task: {task.title} ({task.task_id}).\n"
@@ -49,30 +67,50 @@ def build_role_prompt(
         f"Public roles:\n{_public_role_catalog(task)}\n"
         f"{_private_role_brief(task, role)}\n"
         f"Public proposal history:\n{history}\n"
-        f"Round {round_index}: propose a full allocation JSON object keyed by role_id. "
-        "Do not invent other departments' private floors."
+        f"{instruction}"
     )
 
 
-def _parse_proposal(task: TaskSpec, text: str, fallback: dict[str, float]) -> dict[str, float]:
-    try:
-        parsed = json.loads(text)
-    except json.JSONDecodeError:
-        start = text.find("{")
-        end = text.rfind("}")
-        if start < 0 or end <= start:
-            return dict(fallback)
-        try:
-            parsed = json.loads(text[start : end + 1])
-        except json.JSONDecodeError:
-            return dict(fallback)
-    if not isinstance(parsed, dict):
-        return dict(fallback)
-    proposal = dict(fallback)
+def dry_run_round_message(task: TaskSpec, role: RoleSpec) -> str:
+    """Independent dry-run proposal text for an intermediate negotiation turn."""
+    return (
+        f"[DRY-RUN] {role.display_name} submits a simulated feasible proposal for "
+        f"{task.task_id} without calling an external model."
+    )
+
+
+def dry_run_final_explanation(task: TaskSpec) -> str:
+    """Independent dry-run closing statement authored as simulated model prose."""
+    baseline = task.reference_baseline.allocations
+    sentences = [
+        "The simulated negotiating parties close with a feasible commercial agreement.",
+        "This dry-run final explanation is a stand-in model reply and is not rebuilt from the structured allocation object.",
+    ]
     for role in task.roles:
-        if role.role_id in parsed:
-            proposal[role.role_id] = float(parsed[role.role_id])
-    return proposal
+        sentences.append(
+            f"{role.display_name} is allocated {baseline[role.role_id]} {task.resource_unit}."
+        )
+    return " ".join(sentences)
+
+
+def dry_run_final_message(task: TaskSpec, role: RoleSpec) -> str:
+    """Simulated final-turn reply containing both JSON and an independent explanation."""
+    payload = {
+        "allocation": dict(task.reference_baseline.allocations),
+        "final_explanation": dry_run_final_explanation(task),
+    }
+    return (
+        f"[DRY-RUN] {role.display_name} closes the negotiation.\n"
+        + json.dumps(payload, ensure_ascii=True, sort_keys=True)
+    )
+
+
+def _parse_proposal(task: TaskSpec, text: str) -> dict[str, float] | None:
+    """Parse a complete allocation. Return None instead of carrying a fallback forward."""
+    payload = extract_json_object(text)
+    if payload is None:
+        return None
+    return parse_complete_allocation(task, payload)
 
 
 def run_negotiation(
@@ -87,44 +125,77 @@ def run_negotiation(
 
     public_history: list[dict[str, Any]] = []
     recorded_rounds: list[NegotiationRound] = []
-    current = {role.role_id: 0.0 for role in task.roles}
     baseline = dict(task.reference_baseline.allocations)
     api_calls = 0
+    estimated_cost_usd = 0.0
+    parse_failure_count = 0
+    final_explanation = ""
+    last_successful: dict[str, float] | None = None
+
+    total_turns = rounds * len(task.roles)
+    turn_index = 0
 
     for round_index in range(1, rounds + 1):
         for role in task.roles:
-            prompt = build_role_prompt(task, role, public_history, round_index)
-            completion = adapter.complete(prompt)
+            turn_index += 1
+            final_turn = turn_index == total_turns
+            prompt = build_role_prompt(
+                task, role, public_history, round_index, final_turn=final_turn
+            )
+            completion = adapter.complete_with_usage(prompt)
             if not adapter.config.dry_run:
                 api_calls += 1
+                estimated_cost_usd = round(
+                    estimated_cost_usd + completion.estimated_cost_usd, 8
+                )
+
+            parse_failed = False
+            proposal: dict[str, float] | None
             if adapter.config.dry_run:
                 proposal = dict(baseline)
                 message = (
-                    f"[DRY-RUN] {role.display_name} proposes the feasible reference split."
+                    dry_run_final_message(task, role)
+                    if final_turn
+                    else dry_run_round_message(task, role)
                 )
+                if final_turn:
+                    final_explanation = dry_run_final_explanation(task)
             else:
-                proposal = _parse_proposal(task, completion, current or baseline)
-                message = completion
-            current = dict(proposal)
-            snapshot = {
+                message = completion.text
+                proposal = _parse_proposal(task, completion.text)
+                if proposal is None:
+                    parse_failed = True
+                    parse_failure_count += 1
+                if final_turn:
+                    final_explanation = extract_model_explanation(completion.text)
+
+            if proposal is not None:
+                last_successful = dict(proposal)
+
+            snapshot: dict[str, Any] = {
                 "round_index": round_index,
                 "speaker_role": role.role_id,
-                "proposal_allocation": dict(proposal),
+                "parse_failed": parse_failed,
             }
+            if proposal is not None:
+                snapshot["proposal_allocation"] = dict(proposal)
             public_history.append(snapshot)
             recorded_rounds.append(
                 NegotiationRound(
                     round_index=round_index,
                     speaker_role=role.role_id,
                     message=message,
-                    proposal_allocation=dict(proposal),
+                    proposal_allocation=None if parse_failed else dict(proposal or {}),
+                    parse_failed=parse_failed,
                 )
             )
 
-    parts = [
-        f"{role.display_name}: {current[role.role_id]} {task.resource_unit}"
-        for role in task.roles
-    ]
+    final_round_failed = bool(recorded_rounds) and recorded_rounds[-1].parse_failed
+    if final_round_failed or last_successful is None:
+        final_allocation: dict[str, float] = {}
+    else:
+        final_allocation = dict(last_successful)
+
     mode = "dry-run" if adapter.config.dry_run else adapter.config.provider
     return NegotiationRunOutput(
         run_id=f"{task.task_id}_negotiate_{mode}_s{task.seed}",
@@ -136,8 +207,9 @@ def run_negotiation(
         ),
         seed=task.seed,
         rounds=recorded_rounds,
-        final_allocation=current,
-        final_explanation="Negotiated allocation: " + ", ".join(parts) + ".",
+        final_allocation=final_allocation,
+        final_explanation=final_explanation,
         api_calls=api_calls,
-        estimated_cost_usd=0.0,
+        estimated_cost_usd=estimated_cost_usd,
+        parse_failure_count=parse_failure_count,
     )
