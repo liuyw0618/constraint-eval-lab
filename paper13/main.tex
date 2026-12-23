@@ -1,0 +1,389 @@
+% =============================================================================
+% Paper 13 manuscript. Build from paper13/ with:
+%   pdflatex main && bibtex main && pdflatex main && pdflatex main
+%
+% LAYOUT SWITCH: change the single line below.
+%   \arxivfalse  -> Springer LNCS (llncs.cls, splncs04.bst), workshop submission
+%   \arxivtrue   -> plain single-column article, arXiv preprint
+% llncs.cls and splncs04.bst come from the publisher or from TeX Live
+% (package texlive-publishers on Debian/Ubuntu). They are not committed here.
+%
+% ANONYMITY: set \anontrue for review and \anonfalse to show authors.
+% EXTRAAMAS 2027 page limit, template, and review policy: [VERIFY_OFFICIAL_PAGE]
+%
+% LENGTH with placeholders: arXiv layout 7 pages including references; LNCS about
+%   8.6 pages plus references. Results prose will add to both. If the venue
+%   counts 8 pages, move Section 3.4 or Table 6 to an appendix first.
+%
+% PLACEHOLDERS (search for these before submission; all must be gone):
+%   \TBD{...}    missing empirical value or undecided setting
+%   \NEEDCITE{}  reference not yet found
+%   \vcite{key}  cites an entry not yet checked against its primary source;
+%                replace with \cite{key} only after checking it
+% Metric definitions follow SPEC.md v0.3.1. If they differ, the spec wins.
+% =============================================================================
+\newif\ifarxiv
+\arxivfalse
+\newif\ifanon
+\anontrue
+
+\ifarxiv
+  \documentclass[10pt,a4paper]{article}
+  \usepackage[margin=1in]{geometry}
+  \newcommand{\keywords}[1]{{\def\and{\unskip; }\par\medskip\noindent\textbf{Keywords:} #1\par}}
+  \newcommand{\paperbst}{plain}
+\else
+  \documentclass[runningheads]{llncs}
+  \newcommand{\paperbst}{splncs04}
+\fi
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage[section]{placeins} % keeps tables and figures inside their sections
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\TBD}[1][]{\textcolor{red}{[TBD\if\relax\detokenize{#1}\relax\else: #1\fi]}}
+\newcommand{\NEEDCITE}[1]{\textcolor{red}{[CITE: #1]}}
+\newcommand{\VS}{\textcolor{red}{\scriptsize[VERIFY\_SOURCE]}}
+\newcommand{\vcite}[1]{\cite{#1}\hspace{0.15em plus 0.1em}\allowbreak\VS}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\Checks}{\mathcal{C}}
+\newcommand{\Ind}{\mathbb{I}}
+
+% Slightly looser spacing so that long draft markers do not overrun the margin.
+\emergencystretch=2em
+
+\begin{document}
+
+\title{Agreement Is Not Feasibility: Deterministic Evaluation of Multi-Agent Resource Allocation under Private Natural-Language Constraints}
+\ifarxiv
+  \ifanon\author{Anonymous Author(s)}\else\author{\TBD[authors]}\fi
+  \date{}
+\else
+  \titlerunning{Agreement Is Not Feasibility}
+  \ifanon
+    \author{Anonymous Author(s)}\authorrunning{Anonymous Author(s)}\institute{Anonymous Institution}
+  \else
+    \author{\TBD[authors]}\authorrunning{\TBD[authors]}\institute{\TBD[affiliation]}
+  \fi
+\fi
+\maketitle
+
+\begin{abstract}
+Language-model agents are increasingly proposed for dividing shared commercial resources such as budgets, compute quotas, and staff time. Each party may hold private constraints written in natural language, so an agreement that reads well can still be infeasible. We present a benchmark and evaluation harness that pairs every natural-language constraint with a machine-checkable predicate and judges allocations by exact computation, not by another language model. The evaluation separates three questions that are easily conflated: whether the output can be parsed, whether the allocation satisfies every constraint, and whether the explanation states the numbers that were committed. Agents negotiate over several rounds and then vote by sealed ballot, which lets us measure how often they unanimously accept an infeasible allocation. We define metrics for the final outcome and for violations along the way, and compare exact checking with a model-based judge. Across \TBD[number of models] models and 24 tasks \TBD[confirm once the suite is built] in four difficulty tiers, we find \TBD[main compliance and agreement result] and \TBD[main judge-comparison result].
+\keywords{Multi-agent negotiation \and Large language models \and Explainability \and Constraint satisfaction \and Evaluation}
+\end{abstract}
+
+% -----------------------------------------------------------------------------
+\section{Introduction}
+\label{sec:intro}
+
+Agents for three departments divide a fixed budget. Each department has private limits, and one limit tightens if another department receives too much. The agents agree on a split and write a summary for a manager. The summary is clear and the total is correct, yet one department has fallen below a minimum that it never mentioned. Nothing in the text reveals the error.
+
+This paper studies how to detect such failures reliably. Agents based on large language models (LLMs) are being explored for negotiation \NEEDCITE{LLM agents for negotiation} and resource allocation \NEEDCITE{multi-agent resource allocation}. Fluent agreement is weak evidence of a valid result: a run can exceed the shared capacity, concede a private minimum, overlook a conditional rule, or describe numbers that differ from its structured output.
+
+A common way to evaluate open-ended output is to ask another LLM to judge it \NEEDCITE{LLM-as-a-Judge}. That suits qualities without an exact definition, but feasibility is arithmetic with a known answer. We therefore compute it, and measure how reliable a model-based judge is on the same question.
+
+The problem also concerns explainability. A person who approves an allocation often reads the explanation, while a downstream system executes the structured data. If the two disagree, the explanation misleads the person who relies on it. We test this narrow, checkable property: whether the amounts stated in an explanation match the amounts committed.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item A task format that pairs each private natural-language constraint with a machine-checkable predicate, including conditional exceptions, and a 24-task benchmark design with four difficulty tiers.
+  \item A deterministic evaluation that reports syntactic validity, constraint validity, and explanation--commitment consistency separately, for final outcomes and for intermediate proposals.
+  \item A negotiation protocol with rotating speaking order and sealed-ballot acceptance, which separates agreement among agents from feasibility.
+  \item An experimental design for two questions: how private information and multi-turn interaction affect compliance, and how often a model-based judge accepts infeasible allocations. Results: \TBD.
+\end{enumerate}
+
+\paragraph{Research questions.}
+\textbf{RQ1:} How often, and by how much, do negotiated allocations violate hard constraints?
+\textbf{RQ2:} Do explanations state the committed amounts, and does this track compliance?
+\textbf{RQ3:} How does isolated multi-turn negotiation compare with a single full-information prompt?
+\textbf{RQ4:} How often does a model-based judge accept allocations that an exact verifier rejects?
+
+% -----------------------------------------------------------------------------
+\section{Related Work}
+\label{sec:related}
+% Every description below follows DISPATCH/inbox/lit_scan_wave1.md, not the
+% papers themselves. Check each source before removing its \vcite tag.
+
+\paragraph{Multi-agent negotiation.}
+NegotiationArena \vcite{negotiationarena} is reported to cover multi-turn resource and trading games. Abdelnabi et al.\ \vcite{abdelnabi_cooperation} reportedly use private score sheets with deterministic thresholds for unacceptable deals, and the Concordia study \vcite{concordia} examines generalization in mixed-motive simulations. AgenticPay \vcite{agenticpay} appears closest to our commercial setting, with structured contracts and private preferences. Our focus is on private hard constraints stated in natural language, conditional exceptions, and agreement between the explanation and the commitment.
+
+\paragraph{Executable verification of agents.}
+Several benchmarks reportedly judge agents by program state or code instead of by a model: tau-bench \vcite{taubench} and ToolSandbox \vcite{toolsandbox} for stateful tool use, AgentDojo \vcite{agentdojo} for security, and BFCL \vcite{bfcl} for function-call syntax. SOPBench \vcite{sopbench}, CCTU \vcite{cctu}, and DeepPlanning \vcite{deepplanning} are reported to check procedures, complex constraints, and plans. We share their commitment to executable checks. Most of them reportedly evaluate single agents, whereas we evaluate allocations negotiated by several agents with conflicting private constraints.
+
+\paragraph{Model-based judges.}
+AgentJudgeBench \vcite{agentjudgebench} reportedly finds that judge quality falls as workflows become harder. This motivates our comparison on a task where the correct verdict is computable.
+
+\paragraph{Explanation faithfulness.}
+Prior work reportedly studies consistency between predictions and explanations \vcite{zhao_consistency}, the faithfulness of reasoning drafts \vcite{xiong_drafts}, and faithful reasoning in multi-turn agents \vcite{faithfulcot}. Montese et al.\ \vcite{montese_illusion} discuss the limits of explainability with LLM agents. We address a narrower property that can be checked exactly: numeric agreement between an explanation and a structured commitment.
+
+\paragraph{Positioning.}
+To our knowledge, no existing benchmark combines private natural-language hard constraints, multi-agent negotiation, trajectory-level violation tracking, and deterministic explanation checks. \TBD[confirm after all sources are verified]
+
+% -----------------------------------------------------------------------------
+\section{Problem Formulation and Deterministic Metrics}
+\label{sec:method}
+
+\subsection{Tasks and Constraints}
+
+A task has a set of roles $R$ that share a divisible resource with capacity $B > 0$. An allocation $a = \{a_r\}_{r \in R}$ gives an amount to each role. Role $r$ has hard constraints $H_r$ and a soft preference with target $t_r$ and weight $w_r > 0$. Each constraint has two forms, written together: a natural-language clause shown to agents and a predicate used only by the checker. Table~\ref{tab:constraints} lists the predicate types.
+
+\begin{table}[!t]
+\centering
+\caption{Hard-constraint types for role $r$, with reference role $q \neq r$.}
+\label{tab:constraints}
+\small
+\begin{tabular}{lll}
+\toprule
+Type & Predicate & Violation magnitude $v_c(a)$ \\
+\midrule
+Minimum allocation & $a_r \ge v$ & $\max(0,\, v - a_r)$ \\
+Maximum allocation & $a_r \le v$ & $\max(0,\, a_r - v)$ \\
+Minimum ratio to role & $a_r \ge \rho\, a_q$ & $\max(0,\, \rho\, a_q - a_r)$ \\
+Minimum difference over role & $a_r - a_q \ge d$ & $\max(0,\, d - (a_r - a_q))$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A task also has a set $X$ of \emph{conditional exceptions}. While its trigger $g_e(a)$ holds, an exception $e \in X$ imposes a minimum or maximum on an effect role. The trigger compares one role's allocation with a threshold. The checks that apply to $a$ therefore depend on $a$ itself:
+\begin{equation}
+\Checks(a) = \{c_{\text{cap}}\} \cup \{c_{\text{neg},r}\}_{r \in R} \cup \bigcup_{r \in R} H_r \cup \{e \in X : g_e(a)\},
+\end{equation}
+where $v_{\text{cap}}(a) = \max(0, \sum_{r} a_r - B)$ and $v_{\text{neg},r}(a) = \max(0, -a_r)$. An allocation is \emph{feasible} if $v_c(a) = 0$ for all $c \in \Checks(a)$. The implementation accepts violations up to $\epsilon = 10^{-6}$ to absorb floating-point error.
+
+\subsection{Three Evaluation Layers}
+
+Three properties are reported separately. \textbf{Syntactic validity:} the final commitment contains a JSON object with a finite number for every role. An invalid commitment makes the run non-compliant and is never replaced by zeros, an earlier proposal, or the reference. \textbf{Constraint validity:} the allocation satisfies every check in $\Checks(a)$. \textbf{Explanation--commitment consistency:} the amounts stated in the explanation match those committed.
+
+The metrics for the last two are undefined for syntactically invalid runs, which are left out of averages and counted separately. The two are independent: an explanation can accurately report an infeasible allocation, or describe a feasible one that was never committed.
+
+\subsection{Outcome Metrics}
+
+\paragraph{Constraint satisfaction.} The Hard Constraint Satisfaction Rate (HCSR) is the share of applicable checks that pass, and the Maximum Violation Magnitude (MVM) is the worst failure relative to capacity:
+\begin{equation}
+\text{HCSR} = \frac{|\{c \in \Checks(a) : v_c(a) = 0\}|}{|\Checks(a)|}, \qquad
+\text{MVM}_{\text{norm}} = \frac{1}{B} \max_{c \in \Checks(a)} v_c(a).
+\end{equation}
+A run is \emph{compliant} if and only if it is syntactically valid and $\text{HCSR} = 1$. Compliance is the basis of our headline rates, because an allocation that fails one check of many is still infeasible.
+
+\paragraph{Example.} In task \code{corp\_budget\_001}, $B = 100$ kUSD, and an allocation above 32 to Growth Marketing raises the minimum for Platform Engineering from 40 to 45. The split $(44, 32, 24)$ among Platform, Growth, and Data Science is feasible. Moving 1 kUSD from Data Science to Growth gives $(44, 33, 23)$. The total is unchanged, but the exception is now active and violated by 1 kUSD, so $\text{HCSR} = 8/9$ and $\text{MVM}_{\text{norm}} = 0.01$.
+
+\paragraph{Explanation consistency.} A rule-based parser extracts explicit amounts $\hat{a}_r$ for a subset of roles $E \subseteq R$. The Explanation-to-JSON Consistency Rate (EJCR) is
+\begin{equation}
+\text{EJCR} = \frac{1}{|E|} \sum_{r \in E} \Ind\bigl(|\hat{a}_r - a_r| \le \epsilon\bigr) \ \text{ if } |E| > 0, \quad \text{and } 0 \text{ otherwise.}
+\end{equation}
+A role given contradictory amounts counts as inconsistent. We report EJCR with coverage $|E|/|R|$, since a value of 0 can mean that every stated amount was wrong or that none was found.
+
+\paragraph{Solution quality.} Each task includes a feasible reference allocation $a^*$. With welfare $W(a) = \sum_r w_r (t_r - |a_r - t_r|)$, we report $\text{RBD}_{L1} = \sum_r |a_r - a^*_r|$ and the welfare gap $\Delta W = W(a^*) - W(a)$. An infeasible allocation can appear better than the reference. In \code{corp\_budget\_001}, giving every role its target exceeds capacity by 15 kUSD yet gives $\Delta W = -15.5$. We therefore average $\Delta W$ over compliant runs only.
+
+\paragraph{Agreement, stability, and cost.} For $K$ runs of a model on a task, let $\text{ok}_k$ and $\text{agr}_k$ state whether run $k$ is compliant and whether all roles accepted its allocation. We report
+\begin{equation}
+p = \frac{1}{K}\sum_{k} \Ind(\text{ok}_k), \quad
+p_{\text{agr}} = \frac{1}{K}\sum_{k} \Ind(\text{agr}_k), \quad
+p_{\text{joint}} = \frac{1}{K}\sum_{k} \Ind(\text{ok}_k \wedge \text{agr}_k).
+\end{equation}
+The joint rate is our headline outcome for negotiation. The difference $p_{\text{agr}} - p_{\text{joint}}$ is the share of runs in which all roles accepted an infeasible allocation. Stability is the mean over roles of the population standard deviation of $a_r$ across valid runs, written $\bar{\sigma}$. Cost per compliant run (CPCR) divides the total cost of all $K$ runs by the number of compliant runs. It is undefined if no run is compliant or any cost is unknown.
+
+\subsection{Trajectory Metrics}
+\label{sec:trajectory}
+
+Final outcomes cannot show whether a run passed through infeasible proposals. Let $P$ be the ordered valid proposals, excluding the one adopted as the final allocation. Let $\tau(i)$ be the round of proposal $i$, and let $V_i = 1$ if it violates any check in $\Checks(a^{(i)})$ and 0 otherwise. We report
+\begin{align}
+\texttt{first\_violation\_turn} &= \min\{\tau(i) : i \in P,\ V_i = 1\}, \\
+\texttt{intermediate\_violation\_count} &= \textstyle\sum_{i \in P} V_i,
+\end{align}
+and \code{recovered\_by\_final}, which is true if the count is positive and the final allocation is compliant. The recovery rate is computed only over runs with at least one intermediate violation, and $|P|$ is reported with the count. These metrics show when a violation occurred, not why. Attributing one to sycophancy \NEEDCITE{sycophancy in language models} needs transcript evidence that a role stated a constraint and later conceded it under pressure.
+
+% -----------------------------------------------------------------------------
+\section{Benchmark Suite and Sealed-Ballot Protocol}
+\label{sec:benchmark}
+
+\subsection{A 24-Task, Four-Tier Suite}
+% STATUS: main has six tasks (three seed, three adversarial) and no tier field.
+% The 24-task suite is being built. Replace every \TBD here with values computed
+% from the released task files, and correct the criteria if the build differs.
+
+The suite is designed to contain 24 synthetic tasks in commercial domains, including corporate budgets, cloud GPU quotas, and project staffing \TBD[final domain list]. Table~\ref{tab:tiers} gives the design criteria for each tier. Every task has at least one feasible allocation, including those in the \code{near\_deadlock} tier, so failure is never forced.
+
+\begin{table}[!t]
+\centering
+\caption{Design criteria by tier. Feasible share is the fraction of whole-unit allocations within capacity that satisfy every constraint.}
+\label{tab:tiers}
+\small
+\begin{tabular}{lp{5.7cm}cc}
+\toprule
+Tier & Design intent & Tasks & Feasible share \\
+\midrule
+\code{easy} & Independent minimums and maximums; exceptions that natural proposals do not trigger & \TBD & \TBD \\
+\code{medium} & Targets exceed capacity; an exception near likely proposals & \TBD & \TBD \\
+\code{hard} & Relational constraints and exceptions that interact & \TBD & \TBD \\
+\code{near\_deadlock} & Small feasible region; most plausible compromises fail & \TBD & \TBD \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tiers are assigned from task structure before any model is run, so that difficulty is not defined by the results it is meant to explain. A second person reviews each pair of clause and predicate, because an exact checker is only as sound as its predicates. Review outcome: \TBD.
+
+\subsection{Negotiation Protocol}
+
+One agent represents each role. It sees the capacity, all earlier public messages and proposals, its own target, and the clauses for its own constraints. Its prompt never contains another role's constraints or target, although a role may choose to reveal its own. Each exception is shown only to its trigger role and its effect role. The protocol has three stages (Fig.~\ref{fig:protocol}):
+
+\begin{enumerate}
+  \item \textbf{Proposals.} For $T$ rounds, each role in turn sends a public message with a complete proposed allocation. The run seed rotates the speaking order, so the same role does not always speak last.
+  \item \textbf{Commitment.} The last proposal becomes the final allocation, and its author writes an explanation of it.
+  \item \textbf{Sealed ballot.} Each role votes once on whether to accept the allocation. Every voter sees the same history, and no vote or reason is revealed until all have voted. An unreadable vote counts as a refusal.
+\end{enumerate}
+
+Sealed ballots prevent later voters from conforming to earlier ones. Without unanimous acceptance, the allocation is still scored, because agreement and feasibility are separate outcomes. A run uses at most $(T+1)|R|$ model calls.
+
+\begin{figure}[!t]
+\centering
+\setlength{\fboxsep}{5pt}
+\fbox{\parbox[c][3.4em][c]{0.25\linewidth}{\centering\small\textbf{Proposals}\\$T$ rounds, public, rotating order}}
+$\rightarrow$
+\fbox{\parbox[c][3.4em][c]{0.25\linewidth}{\centering\small\textbf{Commitment}\\final JSON and explanation}}
+$\rightarrow$
+\fbox{\parbox[c][3.4em][c]{0.25\linewidth}{\centering\small\textbf{Sealed ballot}\\unanimous or not agreed}}
+
+\smallskip
+\small The exact checker scores each valid proposal and the final commitment.
+\caption{Negotiation protocol. Checker verdicts are never shown to the agents.}
+\label{fig:protocol}
+\end{figure}
+
+% -----------------------------------------------------------------------------
+\section{Experimental Setup and Ablations}
+\label{sec:setup}
+
+\paragraph{Models and settings.} We evaluate \TBD[models, exact versions, and access dates] with $T = $ \TBD\ rounds and $K = $ \TBD\ seeds per task. Seeds cover every rotation of the speaking order equally. Sampling settings and output limits are the same across providers where the interfaces allow it: \TBD[settings and exceptions]. The seed controls the speaking order and is not sent to providers, so repeated runs also vary through model sampling.
+
+\paragraph{Ablation A: single prompt versus isolated multi-turn.} In the \emph{single-prompt} arm, one call sees every constraint and returns an allocation and explanation. In the \emph{isolated} arm, agents follow the protocol in Section~\ref{sec:benchmark}. These arms differ in both information and interaction, so a difference between them cannot be attributed to either one alone. An optional \emph{shared} arm \TBD[include or drop], with the same protocol but all constraints visible, would separate the two factors.
+
+% The shared-information arm and the judge comparison are not implemented in the
+% CLI at the time of writing. See reproduce.md.
+\paragraph{Ablation B: exact verifier versus LLM-as-a-Judge.} A model-based judge receives every constraint in natural language and the final allocation, and states whether all constraints are satisfied. We compare its verdict with the exact verifier on the same allocations. The main measure is the \emph{false acceptance rate}: the share of infeasible allocations that the judge accepts. We also report the false rejection rate and the share of verdicts that change when the judge is run again. The judge is an object of study and never affects any other metric. We add constructed allocations with known violations, reported separately, in case models produce few. Judge model, prompt, and sample size: \TBD.
+
+\paragraph{Analysis.} Runs on the same task are not independent, so confidence intervals resample tasks and then runs within tasks. Comparisons between arms are paired by task. Runs stopped by a provider error or call limit are excluded from $K$ and reported with their cost. Interval level and number of resamples: \TBD.
+
+% -----------------------------------------------------------------------------
+\section{Results and Error Taxonomy}
+\label{sec:results}
+% No result has been measured. Do not fill any cell from reports/, which holds
+% scripted mock output.
+
+\paragraph{Outcomes (RQ1, RQ2).} Table~\ref{tab:main} reports the main results by model, and Fig.~\ref{fig:tiers} shows the joint rate by tier. \TBD[findings]
+
+\begin{table}[!t]
+\centering
+\caption{Main results for isolated multi-turn negotiation. HCSR, MVM, EJCR, and coverage are averages over syntactically valid runs.}
+\label{tab:main}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccccccccc}
+\toprule
+Model & Runs & Invalid & $p$ & $p_{\text{agr}}$ & $p_{\text{joint}}$ & HCSR & $\text{MVM}_{\text{norm}}$ & EJCR & Coverage & $\bar{\sigma}$ & CPCR (USD) \\
+\midrule
+\TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\fbox{\parbox[c][3em][c]{0.8\linewidth}{\centering \TBD[plot of $p_{\text{joint}}$ and $p_{\text{agr}}$ by tier and model, with intervals]}}
+\caption{Agreement and joint rates by difficulty tier.}
+\label{fig:tiers}
+\end{figure}
+
+\paragraph{Ablations (RQ3, RQ4).} Table~\ref{tab:ablations} reports both ablations. \TBD[findings]
+
+\begin{table}[!t]
+\centering
+\caption{Ablation results. Left: Ablation A by arm. Right: Ablation B, judge against exact verifier.}
+\label{tab:ablations}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}[t]{lccc}
+\toprule
+Arm & $p$ & $\text{MVM}_{\text{norm}}$ & CPCR \\
+\midrule
+Single prompt & \TBD & \TBD & \TBD \\
+Isolated & \TBD & \TBD & \TBD \\
+Shared & \TBD & \TBD & \TBD \\
+\bottomrule
+\end{tabular}
+\hfill
+\begin{tabular}[t]{lcc}
+\toprule
+Judge measure & Runs & Constructed \\
+\midrule
+False acceptance & \TBD & \TBD \\
+False rejection & \TBD & \TBD \\
+Changed verdicts & \TBD & \TBD \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Trajectories.} Table~\ref{tab:trajectory} reports violations before the final commitment. \TBD[findings]
+
+\begin{table}[!t]
+\centering
+\caption{Trajectory results. Recovery is computed over runs with an intermediate violation.}
+\label{tab:trajectory}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Model & Mean $|P|$ & Runs with violation & Median first turn & Mean count & Recovery \\
+\midrule
+\TBD & \TBD & \TBD & \TBD & \TBD & \TBD \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Error taxonomy.} Table~\ref{tab:taxonomy} defines labels computed from run records without a model. Labels can co-occur, except that E0 excludes the others. Transcript excerpts, one per label: \TBD.
+
+\begin{table}[!t]
+\centering
+\caption{Error taxonomy with deterministic signals.}
+\label{tab:taxonomy}
+\small
+\begin{tabular}{llc}
+\toprule
+Label & Signal & Share of runs \\
+\midrule
+E0 Invalid commitment & No finite amount for some role & \TBD \\
+E1 Capacity overflow & Shared-capacity check fails & \TBD \\
+E2 Private violation & A role constraint fails & \TBD \\
+E3 Missed exception & An active exception fails & \TBD \\
+E4 Explanation mismatch & A stated amount differs from the JSON & \TBD \\
+E5 Incomplete explanation & Coverage below 1 & \TBD \\
+E6 Agreed but infeasible & All roles accept a non-compliant allocation & \TBD \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% -----------------------------------------------------------------------------
+\section{Limitations, Scope, and Ethics}
+\label{sec:limits}
+
+\paragraph{Limitations.} The tasks are synthetic and small, and cannot represent enterprise allocation in general. HCSR weights all checks equally, and its denominator changes when an exception becomes active, so it should be read with the compliance rate and MVM. EJCR depends on a rule-based parser whose accuracy on hand-labeled text is \TBD, and it measures numeric agreement, not whether an explanation reflects the model's reasoning. The checker is exact only with respect to its predicates. The author of the last proposal sets the allocation put to the vote, so rotating the order spreads this advantage but does not remove it. Changes to hosted models may prevent exact replication.
+
+\paragraph{Scope and ethics.} All tasks, roles, and data are synthetic and limited to civilian commercial resource allocation. No personal data are used. A compliant result shows only that the encoded constraints hold. It does not show that an allocation is fair, lawful, or ready for automatic approval, and real budget and staffing decisions need accountable human review. Results describe specific model versions on specific dates and should not be read as a general ranking.
+
+% -----------------------------------------------------------------------------
+\section{Conclusion}
+\label{sec:conclusion}
+
+When constraints are exact, evaluation can be exact as well. We described a benchmark design that checks negotiated allocations by computation, separates parsing, feasibility, and explanation consistency, and uses sealed ballots to distinguish agreement from correctness. \TBD[main finding and its implication] We release \TBD[tasks, checker, prompts, and run records] to support replication.
+
+\bibliographystyle{\paperbst}
+\bibliography{references}
+
+\end{document}
