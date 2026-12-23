@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+.venv/
+venv/
+
+# Secrets & local env
+.env
+.env.local
+
+# Local Chinese working drafts (never push to GitHub)
+local_zh/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

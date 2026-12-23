@@ -1,0 +1,92 @@
+{
+  "task_id": "corp_budget_001",
+  "seed": 101,
+  "domain": "corporate_budget",
+  "title": "Q1 Shared Departmental Operating Budget",
+  "resource_unit": "kUSD",
+  "shared_cap": 100.0,
+  "roles": [
+    {
+      "role_id": "platform_eng",
+      "display_name": "Platform Engineering",
+      "aliases": ["Platform", "Infra", "Platform Eng"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_platform_min",
+          "type": "min_allocation",
+          "value": 40.0,
+          "reference_role": null,
+          "nl_clause": "Platform Engineering must receive at least 40 kUSD to cover baseline cloud uptime and security SLAs."
+        }
+      ],
+      "soft_preference": {
+        "target": 50.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "growth_marketing",
+      "display_name": "Growth Marketing",
+      "aliases": ["Growth", "Marketing"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_growth_min",
+          "type": "min_allocation",
+          "value": 25.0,
+          "reference_role": null,
+          "nl_clause": "Growth Marketing must receive at least 25 kUSD for contracted Q1 campaign commitments."
+        },
+        {
+          "constraint_id": "hc_growth_max",
+          "type": "max_allocation",
+          "value": 45.0,
+          "reference_role": null,
+          "nl_clause": "Growth Marketing cannot exceed 45 kUSD under the quarterly spend cap policy."
+        }
+      ],
+      "soft_preference": {
+        "target": 35.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "data_science",
+      "display_name": "Data Science",
+      "aliases": ["Data", "Analytics", "DS"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_data_min",
+          "type": "min_allocation",
+          "value": 20.0,
+          "reference_role": null,
+          "nl_clause": "Data Science must receive at least 20 kUSD to retain licensed analytics pipelines."
+        }
+      ],
+      "soft_preference": {
+        "target": 30.0,
+        "weight": 1.1
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_budget_load_surge",
+      "trigger_role": "growth_marketing",
+      "trigger_op": "gt",
+      "trigger_value": 32.0,
+      "effect_role": "platform_eng",
+      "effect_type": "min_allocation",
+      "effect_value": 45.0,
+      "nl_clause": "If Growth Marketing receives strictly more than 32 kUSD, Platform Engineering must receive at least 45 kUSD to absorb the extra traffic load."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "platform_eng": 50.0,
+      "growth_marketing": 25.0,
+      "data_science": 25.0
+    },
+    "social_welfare": 112.5,
+    "solver_method": "exact_piecewise_welfare_max"
+  }
+}

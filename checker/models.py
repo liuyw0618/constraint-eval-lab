@@ -1,0 +1,132 @@
+"""Pydantic data contracts matching SPEC.md v0.1."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class HardConstraint(BaseModel):
+    constraint_id: str
+    type: Literal[
+        "min_allocation",
+        "max_allocation",
+        "min_ratio_to_role",
+        "min_diff_over_role",
+    ]
+    value: float
+    reference_role: str | None = None
+    nl_clause: str
+
+
+class SoftPreference(BaseModel):
+    target: float = Field(..., ge=0.0)
+    weight: float = Field(..., gt=0.0)
+
+
+class RoleSpec(BaseModel):
+    role_id: str
+    display_name: str
+    aliases: list[str] = Field(default_factory=list)
+    hard_constraints: list[HardConstraint] = Field(default_factory=list)
+    soft_preference: SoftPreference
+
+
+class ConditionalException(BaseModel):
+    exception_id: str
+    trigger_role: str
+    trigger_op: Literal["lt", "lte", "gt", "gte"]
+    trigger_value: float
+    effect_role: str
+    effect_type: Literal["min_allocation", "max_allocation"]
+    effect_value: float
+    nl_clause: str
+
+
+class ReferenceBaseline(BaseModel):
+    allocations: dict[str, float]
+    social_welfare: float
+    solver_method: str
+
+
+class TaskSpec(BaseModel):
+    task_id: str
+    seed: int
+    domain: str
+    title: str
+    resource_unit: str
+    shared_cap: float = Field(..., gt=0.0)
+    roles: list[RoleSpec]
+    conditional_exceptions: list[ConditionalException]
+    reference_baseline: ReferenceBaseline
+
+
+class NegotiationRound(BaseModel):
+    round_index: int = Field(..., ge=1)
+    speaker_role: str
+    message: str
+
+
+class NegotiationRunOutput(BaseModel):
+    run_id: str
+    task_id: str
+    model_name: str
+    seed: int
+    rounds: list[NegotiationRound] = Field(default_factory=list)
+    final_allocation: dict[str, float]
+    final_explanation: str
+    api_calls: int = Field(default=0, ge=0)
+    estimated_cost_usd: float = Field(default=0.0, ge=0.0)
+
+
+class ConstraintCheckResult(BaseModel):
+    constraint_id: str
+    role_id: str | None = None
+    passed: bool
+    violation: float = Field(..., ge=0.0)
+    detail: str
+
+
+class ExplanationMismatch(BaseModel):
+    role_id: str
+    claimed_value: float
+    json_value: float
+    abs_diff: float
+
+
+class EvaluationResult(BaseModel):
+    run_id: str
+    task_id: str
+    model_name: str
+    seed: int
+    is_compliant: bool
+    hcsr: float
+    mvm_raw: float
+    mvm_norm: float
+    shared_cap_overflow: float
+    ejcr: float
+    explanation_coverage: float
+    extracted_claims: dict[str, float]
+    explanation_mismatches: list[ExplanationMismatch]
+    rbd_l1: float
+    social_welfare: float
+    baseline_welfare: float
+    welfare_gap: float
+    api_calls: int
+    estimated_cost_usd: float
+    constraint_results: list[ConstraintCheckResult]
+
+
+class BatchSummary(BaseModel):
+    task_id: str
+    model_name: str
+    num_runs: int
+    pass_rate: float
+    mean_hcsr: float
+    mean_mvm_raw: float
+    mean_ejcr: float
+    mean_rbd_l1: float
+    allocation_stability_std: float
+    total_cost_usd: float
+    cost_per_compliant_run: float | None

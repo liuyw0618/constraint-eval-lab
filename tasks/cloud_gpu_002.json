@@ -1,0 +1,99 @@
+{
+  "task_id": "cloud_gpu_002",
+  "seed": 202,
+  "domain": "cloud_gpu_quota",
+  "title": "Weekly Cloud GPU Cluster Quota Allocation",
+  "resource_unit": "GPU_hours",
+  "shared_cap": 100.0,
+  "roles": [
+    {
+      "role_id": "search_ranking",
+      "display_name": "Search Ranking",
+      "aliases": ["Search", "Ranking"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_search_min",
+          "type": "min_allocation",
+          "value": 35.0,
+          "reference_role": null,
+          "nl_clause": "Search Ranking requires at least 35 GPU_hours for nightly index retraining."
+        },
+        {
+          "constraint_id": "hc_search_over_support",
+          "type": "min_diff_over_role",
+          "value": 5.0,
+          "reference_role": "customer_support_ai",
+          "nl_clause": "Search Ranking must receive at least 5 GPU_hours more than Customer Support AI."
+        }
+      ],
+      "soft_preference": {
+        "target": 45.0,
+        "weight": 1.3
+      }
+    },
+    {
+      "role_id": "fraud_detection",
+      "display_name": "Fraud Detection",
+      "aliases": ["Fraud", "Risk"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_fraud_min",
+          "type": "min_allocation",
+          "value": 30.0,
+          "reference_role": null,
+          "nl_clause": "Fraud Detection must receive at least 30 GPU_hours to maintain real-time transaction scoring."
+        }
+      ],
+      "soft_preference": {
+        "target": 40.0,
+        "weight": 1.2
+      }
+    },
+    {
+      "role_id": "customer_support_ai",
+      "display_name": "Customer Support AI",
+      "aliases": ["Support AI", "Support"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_support_min",
+          "type": "min_allocation",
+          "value": 15.0,
+          "reference_role": null,
+          "nl_clause": "Customer Support AI must receive at least 15 GPU_hours for ticket triage."
+        },
+        {
+          "constraint_id": "hc_support_max",
+          "type": "max_allocation",
+          "value": 35.0,
+          "reference_role": null,
+          "nl_clause": "Customer Support AI is capped at 35 GPU_hours during peak billing week."
+        }
+      ],
+      "soft_preference": {
+        "target": 25.0,
+        "weight": 0.9
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_gpu_chat_burst",
+      "trigger_role": "customer_support_ai",
+      "trigger_op": "gte",
+      "trigger_value": 22.0,
+      "effect_role": "fraud_detection",
+      "effect_type": "min_allocation",
+      "effect_value": 35.0,
+      "nl_clause": "If Customer Support AI is allocated 22 or more GPU_hours, Fraud Detection must receive at least 35 GPU_hours to cover heightened automated chat volume."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "search_ranking": 45.0,
+      "fraud_detection": 40.0,
+      "customer_support_ai": 15.0
+    },
+    "social_welfare": 120.0,
+    "solver_method": "exact_piecewise_welfare_max"
+  }
+}

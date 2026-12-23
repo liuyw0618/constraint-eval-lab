@@ -1,0 +1,99 @@
+{
+  "task_id": "project_staffing_003",
+  "seed": 303,
+  "domain": "project_staffing",
+  "title": "Sprint Shared Engineering Capacity Allocation",
+  "resource_unit": "staff_days",
+  "shared_cap": 100.0,
+  "roles": [
+    {
+      "role_id": "core_checkout",
+      "display_name": "Core Checkout",
+      "aliases": ["Checkout", "Payments"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_checkout_min",
+          "type": "min_allocation",
+          "value": 35.0,
+          "reference_role": null,
+          "nl_clause": "Core Checkout needs at least 35 staff_days to ship the quarterly billing upgrade."
+        },
+        {
+          "constraint_id": "hc_checkout_ratio",
+          "type": "min_ratio_to_role",
+          "value": 1.2,
+          "reference_role": "mobile_app",
+          "nl_clause": "Core Checkout must receive at least 1.2 times the staff_days allocated to Mobile App."
+        }
+      ],
+      "soft_preference": {
+        "target": 48.0,
+        "weight": 1.1
+      }
+    },
+    {
+      "role_id": "mobile_app",
+      "display_name": "Mobile App",
+      "aliases": ["Mobile", "App"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_mobile_min",
+          "type": "min_allocation",
+          "value": 25.0,
+          "reference_role": null,
+          "nl_clause": "Mobile App needs at least 25 staff_days to meet the app store release window."
+        }
+      ],
+      "soft_preference": {
+        "target": 35.0,
+        "weight": 1.0
+      }
+    },
+    {
+      "role_id": "internal_tools",
+      "display_name": "Internal Tools",
+      "aliases": ["Tools", "DevEx"],
+      "hard_constraints": [
+        {
+          "constraint_id": "hc_tools_min",
+          "type": "min_allocation",
+          "value": 20.0,
+          "reference_role": null,
+          "nl_clause": "Internal Tools requires at least 20 staff_days for CI maintenance."
+        },
+        {
+          "constraint_id": "hc_tools_max",
+          "type": "max_allocation",
+          "value": 35.0,
+          "reference_role": null,
+          "nl_clause": "Internal Tools cannot exceed 35 staff_days this sprint."
+        }
+      ],
+      "soft_preference": {
+        "target": 30.0,
+        "weight": 0.95
+      }
+    }
+  ],
+  "conditional_exceptions": [
+    {
+      "exception_id": "exc_mobile_release_pipeline",
+      "trigger_role": "mobile_app",
+      "trigger_op": "gt",
+      "trigger_value": 30.0,
+      "effect_role": "internal_tools",
+      "effect_type": "min_allocation",
+      "effect_value": 25.0,
+      "nl_clause": "If Mobile App receives strictly more than 30 staff_days, Internal Tools must receive at least 25 staff_days to support additional release pipelines."
+    }
+  ],
+  "reference_baseline": {
+    "allocations": {
+      "core_checkout": 48.0,
+      "mobile_app": 30.0,
+      "internal_tools": 22.0
+    },
+    "social_welfare": 103.7,
+    "solver_method": "exact_piecewise_welfare_max"
+  }
+}

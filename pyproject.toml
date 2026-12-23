@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "constraint-eval-lab"
+version = "0.1.0"
+description = "Deterministic evaluation harness for multi-agent shared resource allocation under private natural-language constraints."
+readme = "SPEC.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.0,<3.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+solver = [
+    "scipy>=1.11",
+    "cvxpy>=1.4",
+]
+llm = [
+    "httpx>=0.27",
+]
+
+[project.scripts]
+constraint-eval = "runners.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["checker*", "runners*", "tasks*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
