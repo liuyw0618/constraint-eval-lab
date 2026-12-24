@@ -1,4 +1,4 @@
-# Specification — `constraint-eval-lab` (v0.3.2)
+# Specification — `constraint-eval-lab` (v0.3.3)
 
 ## 1. Scope & Design Principles
 
@@ -166,11 +166,15 @@ Scores alone cannot be audited, so every live batch MUST keep its raw records in
 
 1. **Contents.** One JSON line per completed run, holding the full output schema of Section 3 with the unedited text of every reply. It also records `protocol_arm`, provider, model, number of rounds, sampling settings sent, token prices used, and the date they were checked.
 2. **Timing.** Each line is written as soon as its run completes, before scoring, so that a later error cannot lose it.
-3. **Interrupted runs.** Save partial transcripts separately from `runs.jsonl`, with the cause and cost. They are not scored.
-4. **Task version.** Record a SHA-256 hash of each task file used. Rescoring MUST stop with an error if a task has changed, unless the user explicitly accepts the new version.
-5. **Offline rescoring.** `--rescore` reads the archive, applies the checker, and writes new reports. It MUST NOT call a model or modify the archive. With the same checker and tasks, it MUST reproduce the original scores exactly.
-6. **Parser changes.** Rescoring uses the stored allocations. If a parser fix changes how replies are read, re-parse the stored text as a separate step and report which runs changed.
-7. **No secrets.** The archive MUST NOT contain API keys or request headers.
+3. **Interrupted runs.** Partial transcripts go in the same file with a `run_id` ending in `_interrupted`. Their cause and cost go in `interrupted_runs.json`. They are never scored. Votes already received MUST be kept.
+4. **No overwriting.** A run MUST NOT erase an existing non-empty archive.
+5. **Cut-off replies.** Record the provider's stop reason for every reply, so that a reply cut off by the token limit can be told apart from a model that ignored the format.
+6. **Task version.** Record a SHA-256 hash of each task file used. Rescoring MUST stop with an error if a task has changed, unless the user explicitly accepts the new version.
+7. **Offline rescoring.** `--rescore` reads the archive, applies the checker, and writes new reports. It MUST NOT call a model or modify the archive. With the same checker and tasks, it MUST reproduce the original scores exactly.
+8. **Parser changes.** Rescoring uses the stored allocations. If a parser fix changes how replies are read, re-parse the stored text as a separate step and report which runs changed.
+9. **No secrets.** The archive MUST NOT contain API keys or request headers.
+
+**Implementation status (`57944d3`).** Rules 2, 7, 8, and 9 are met. Still missing: provider settings, prices, and price date (rule 1); votes received before an interruption (rule 3); and rules 4, 5, and 6.
 
 ---
 
@@ -276,7 +280,8 @@ Before any commit, release, or paper submission, verify all 8 items:
 
 ## 6. Version History
 
-- **v0.3.2**: Defines three protocol arms (3.3) and requires a raw run archive with offline rescoring (3.4). Aggregation groups now include the arm (4.5). No metric formula changes. At the time of writing, `multi_turn_full_info`, `protocol_arm`, `runs.jsonl`, and `--rescore` are specified here but not yet implemented on `main` (`W3-03`).
+- **v0.3.3**: Clarifies the archive rules (3.4): interrupted runs share `runs.jsonl`, archives are never overwritten, and stop reasons are recorded. Adds the implementation status. No metric changes.
+- **v0.3.2**: Defines three protocol arms (3.3) and requires a raw run archive with offline rescoring (3.4). Aggregation groups now include the arm (4.5). No metric formula changes.
 - **v0.3.1**: Requires sealed ballots and skips the vote when the final commitment is invalid (3.2). No metric changes.
 - **v0.3**: Adds the negotiation protocol (3.2), the fields `speaking_order` and `agreement_reached`, and two agreement rates (4.5). Extends `parse_failed` to acceptance votes and states which JSON object counts when a reply has several (3.1). `is_compliant`, `pass_rate`, and the formulas in 4.1–4.4 are unchanged.
 - **v0.2**: Adds syntactic validity rules (3.1), trajectory-level drift metrics (4.6), and cost accounting (4.7). Changes aggregation in 4.5 so that invalid runs count as non-compliant and are excluded from allocation stability. The formulas in 4.1–4.4 are unchanged, and results for runs without syntactic failures or unknown costs are unaffected.

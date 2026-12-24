@@ -20,7 +20,7 @@
 %   \NEEDCITE{}  reference not yet found
 %   \vcite{key}  cites an entry not yet checked against its primary source;
 %                replace with \cite{key} only after checking it
-% Metric definitions follow SPEC.md v0.3.2. If they differ, the spec wins.
+% Metric definitions follow SPEC.md v0.3.3. If they differ, the spec wins.
 % =============================================================================
 \newif\ifarxiv
 \arxivfalse
@@ -204,9 +204,9 @@ and \code{recovered\_by\_final}, which is true if the count is positive and the 
 \label{sec:benchmark}
 
 \subsection{A 24-Task, Four-Tier Suite}
-% STATUS: tasks/suite_v1 is in main (062b9c0). Table 2 was computed from it.
-% Two problems must be fixed before data collection; see
-% DISPATCH/inbox/w3_suite_v1_review.md. Recompute Table 2 afterwards.
+% STATUS: Table 2 was recomputed from tasks/suite_v1 at 57944d3. The targets need
+% one more change before full data collection; see
+% DISPATCH/inbox/w3_06_final_check.md. Table 2 does not depend on targets.
 
 The suite has 24 synthetic three-role tasks in four commercial domains: corporate budgets, cloud GPU quotas, project staffing, and storage capacity. Table~\ref{tab:tiers} describes the tiers, which were assigned from task structure before any model was run. Every task is feasible, so failure is never forced.
 
@@ -231,7 +231,7 @@ Tier & Constraints & Exceptions & Relational types & median (range) \\
 
 The reference $a^*$ is the welfare-maximizing feasible allocation, found by enumerating every whole-unit allocation. The first three tiers overlap in feasible share and differ mainly in constraint structure. In the \code{near\_deadlock} tier, only 8 to 30 allocations per task are feasible.
 
-\TBD[Fix before data collection: in all 24 tasks the role targets are jointly feasible and equal $a^*$, so agents that ignore every constraint can succeed. In the two hardest tiers, some clauses state conditional limits that their predicates enforce unconditionally.]
+In every task the role targets sum to one unit more than capacity, so not all of them can be met. \TBD[Strengthen target conflict and recompute: taking the extra unit from a single role is still feasible in 20 of 24 tasks.]
 
 \subsection{Negotiation Protocol}
 
@@ -249,7 +249,7 @@ Without unanimous acceptance the allocation is still scored, because agreement a
 \section{Experimental Setup and Ablations}
 \label{sec:setup}
 
-\paragraph{Models and settings.} We evaluate \TBD[models, versions, and access dates] with $T = $ \TBD\ rounds and $K = $ \TBD\ seeds per task, covering every rotation of the speaking order equally. All providers receive the same requested temperature (0) and output limit (2048 tokens). \TBD[exceptions for models that reject these settings] The seed sets only the speaking order and is not sent to providers. Every reply is archived, and scores can be recomputed offline.
+\paragraph{Models and settings.} We evaluate \TBD[models, versions, and access dates] with $T = $ \TBD\ rounds and $K = $ \TBD\ seeds per task, covering every rotation of the speaking order equally. We request temperature 0 from every model that accepts it, and the same output limit from all models. \TBD[limit, and models without temperature control] The seed sets only the speaking order and is not sent to providers. Every reply is archived, and scores can be recomputed offline.
 
 \paragraph{Ablation A: information and interaction.} We compare three arms:
 \begin{itemize}
@@ -259,8 +259,7 @@ Without unanimous acceptance the allocation is still scored, because agreement a
 \end{itemize}
 The first two arms share the same information, so their difference reflects the multi-turn protocol, including its extra model calls. The last two share the same protocol, so their difference reflects private information. To limit cost, the full-information arm runs only on the 12 \code{hard} and \code{near\_deadlock} tasks. All three arms are compared on those tasks with the same seeds.
 
-% Not yet in the CLI: the full-information arm and raw archive (W3-03), and the
-% judge comparison. See reproduce.md.
+% The judge comparison is not in the CLI. See reproduce.md.
 \paragraph{Ablation B: exact verifier versus LLM-as-a-Judge.} A model-based judge receives every constraint in natural language and the final allocation, and states whether all constraints are satisfied. We compare its verdict with the exact verifier on the same allocations. The main measure is the \emph{false acceptance rate}: the share of infeasible allocations that the judge accepts. We also report the false rejection rate and the share of verdicts that change when the judge is run again. The judge never affects any other metric. We also test constructed allocations with known violations, reported separately. Judge model, prompt, and sample size: \TBD.
 
 \paragraph{Analysis.} Runs on the same task are not independent, so confidence intervals resample tasks and then runs within tasks. Comparisons between arms are paired by task. Runs stopped by a provider error or call limit are excluded from $K$ and reported with their cost. Interval level and number of resamples: \TBD.
