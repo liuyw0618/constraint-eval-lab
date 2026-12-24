@@ -9,6 +9,7 @@ from pathlib import Path
 
 from checker.evaluator import evaluate_batch
 from checker.html_reporter import export_html
+from checker.models import NegotiationRunOutput
 from checker.reporter import (
     export_csv,
     export_jsonl,
@@ -24,7 +25,11 @@ from runners.llm_adapter import (
     ProviderTransportError,
 )
 from runners.mock_runner import run_mock_suite
-from runners.negotiation_runner import required_negotiation_calls, run_negotiation
+from runners.negotiation_runner import (
+    NegotiationInterruptedError,
+    required_negotiation_calls,
+    run_negotiation,
+)
 from tasks.loader import DEFAULT_TASKS_DIR, load_all_tasks
 
 SUITE_DIRS = {
@@ -114,6 +119,17 @@ def build_parser() -> argparse.ArgumentParser:
         default=2048,
         help="Maximum output tokens shared by every live provider. Defaults to 2048.",
     )
+    parser.add_argument(
+        "--full-info",
+        action="store_true",
+        help="Multi-turn full-information arm: every role sees all hard constraints and exceptions.",
+    )
+    parser.add_argument(
+        "--rescore",
+        type=Path,
+        default=None,
+        help="Offline path to an archived runs.jsonl file. Re-runs the checker with zero API calls.",
+    )
     return parser
 
 
@@ -140,6 +156,34 @@ def _write_interrupted_log(path: Path, records: list[dict]) -> Path:
     return path
 
 
+def _reset_runs_archive(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("", encoding="utf-8")
+    return path
+
+
+def _append_run_archive(path: Path, run: NegotiationRunOutput) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps(run.model_dump(), ensure_ascii=True) + "\n")
+    return path
+
+
+def _load_archived_runs(path: Path) -> list[NegotiationRunOutput]:
+    if not path.exists():
+        raise SystemExit(f"Archived runs file not found: {path}")
+    runs: list[NegotiationRunOutput] = []
+    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            payload = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise SystemExit(f"Invalid JSON on {path} line {line_number}: {exc}") from exc
+        runs.append(NegotiationRunOutput.model_validate(payload))
+    return runs
+
+
 def _export_reports(results, summaries, reports_dir: Path) -> tuple[Path, ...]:
     jsonl_path = export_jsonl(results, reports_dir / "eval_results.jsonl")
     csv_path = export_csv(results, reports_dir / "eval_results.csv")
@@ -148,6 +192,53 @@ def _export_reports(results, summaries, reports_dir: Path) -> tuple[Path, ...]:
     tex_path = export_latex_table(summaries, reports_dir / "eval_table.tex")
     html_path = export_html(results, summaries, reports_dir / "eval_report.html")
     return jsonl_path, csv_path, summary_path, md_path, tex_path, html_path
+
+
+def _byok_interrupted_stub(
+    task,
+    adapter: BYOKLLMAdapter,
+    snapshot: tuple[int, float | None],
+) -> NegotiationRunOutput:
+    api_calls, estimated_cost_usd = adapter.usage_since(snapshot)
+    if adapter.config.dry_run:
+        api_calls = 0
+        estimated_cost_usd = 0.0
+    mode = "dry-run" if adapter.config.dry_run else adapter.config.provider
+    return NegotiationRunOutput(
+        run_id=f"{task.task_id}_byok_{mode}_s{task.seed}_interrupted",
+        task_id=task.task_id,
+        model_name=(
+            f"dry-run:{adapter.config.provider}/{adapter.config.model_name}"
+            if adapter.config.dry_run
+            else f"{adapter.config.provider}/{adapter.config.model_name}"
+        ),
+        seed=task.seed,
+        rounds=[],
+        final_allocation={},
+        final_explanation="",
+        api_calls=api_calls,
+        estimated_cost_usd=estimated_cost_usd,
+        protocol_arm="single_prompt",
+    )
+
+
+def _rescore(args: argparse.Namespace, tasks: dict) -> int:
+    archived = _load_archived_runs(args.rescore)
+    missing = sorted({run.task_id for run in archived if run.task_id not in tasks})
+    if missing:
+        raise SystemExit(
+            "Archived runs reference unknown task_id values: " + ", ".join(missing)
+        )
+    scored = [run for run in archived if not str(run.run_id).endswith("_interrupted")]
+    results, summaries = evaluate_batch(tasks, scored)
+    reports_dir: Path = args.reports_dir
+    exported = _export_reports(results, summaries, reports_dir)
+    print(
+        f"Rescored {len(results)} archived runs from {args.rescore} "
+        f"across {len(tasks)} tasks with zero API calls."
+    )
+    print(f"Exported: {', '.join(str(path) for path in exported)}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -162,15 +253,24 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--seeds requires integers separated by spaces or commas")
         if len(set(seeds)) != len(seeds):
             parser.error("--seeds requires distinct integers")
+    if args.full_info and args.mode != "negotiate" and args.rescore is None:
+        parser.error("--full-info is only valid with --mode negotiate")
     tasks_dir = SUITE_DIRS[args.suite] if args.suite else args.tasks_dir
     tasks = load_all_tasks(tasks_dir)
     if not tasks:
         raise SystemExit(f"No task JSON files found in {tasks_dir}")
 
+    if args.rescore is not None:
+        return _rescore(args, tasks)
+
     dry_run = (not args.live) or args.dry_run
     interrupted: list[dict] = []
+    reports_dir: Path = args.reports_dir
+    runs_archive = _reset_runs_archive(reports_dir / "runs.jsonl")
     if args.mode == "mock":
         runs = run_mock_suite(tasks, seeds)
+        for run in runs:
+            _append_run_archive(runs_archive, run)
     else:
         required = estimate_required_calls(args.mode, tasks, seeds, args.rounds)
         if args.max_calls is None:
@@ -193,7 +293,6 @@ def main(argv: list[str] | None = None) -> int:
         )
         runs = []
         stop_batch = False
-        reports_dir: Path = args.reports_dir
         for task_id in sorted(tasks):
             task = tasks[task_id]
             for seed in _task_seeds(task, seeds):
@@ -213,14 +312,42 @@ def main(argv: list[str] | None = None) -> int:
                 snapshot = adapter.usage_snapshot()
                 try:
                     if args.mode == "negotiate":
-                        runs.append(run_negotiation(seeded, adapter, rounds=args.rounds))
+                        completed = run_negotiation(
+                            seeded,
+                            adapter,
+                            rounds=args.rounds,
+                            full_info=args.full_info,
+                        )
                     else:
-                        runs.append(adapter.run_task(seeded))
+                        completed = adapter.run_task(seeded)
+                    runs.append(completed)
+                    _append_run_archive(runs_archive, completed)
                     completed_results, completed_summaries = evaluate_batch(tasks, runs)
                     _export_reports(completed_results, completed_summaries, reports_dir)
                     _write_interrupted_log(reports_dir / "interrupted_runs.json", interrupted)
+                except NegotiationInterruptedError as exc:
+                    api_calls, cost = adapter.usage_since(snapshot)
+                    _append_run_archive(runs_archive, exc.partial)
+                    cause = exc.cause or exc.__cause__
+                    call_limit = isinstance(cause, BudgetLimitExceededError)
+                    interrupted.append(
+                        {
+                            "task_id": task.task_id,
+                            "seed": seed,
+                            "reason": "call_limit" if call_limit else "provider_error",
+                            "error": str(cause or exc),
+                            "calls_used": adapter.calls_used,
+                            "api_calls": api_calls,
+                            "estimated_cost_usd": cost,
+                            "partial_run_id": exc.partial.run_id,
+                        }
+                    )
+                    if call_limit:
+                        stop_batch = True
                 except BudgetLimitExceededError as exc:
                     api_calls, cost = adapter.usage_since(snapshot)
+                    stub = _byok_interrupted_stub(seeded, adapter, snapshot)
+                    _append_run_archive(runs_archive, stub)
                     interrupted.append(
                         {
                             "task_id": task.task_id,
@@ -230,11 +357,14 @@ def main(argv: list[str] | None = None) -> int:
                             "calls_used": adapter.calls_used,
                             "api_calls": api_calls,
                             "estimated_cost_usd": cost,
+                            "partial_run_id": stub.run_id,
                         }
                     )
                     stop_batch = True
                 except (MissingAPIKeyError, ProviderTransportError, RuntimeError) as exc:
                     api_calls, cost = adapter.usage_since(snapshot)
+                    stub = _byok_interrupted_stub(seeded, adapter, snapshot)
+                    _append_run_archive(runs_archive, stub)
                     interrupted.append(
                         {
                             "task_id": task.task_id,
@@ -244,10 +374,13 @@ def main(argv: list[str] | None = None) -> int:
                             "calls_used": adapter.calls_used,
                             "api_calls": api_calls,
                             "estimated_cost_usd": cost,
+                            "partial_run_id": stub.run_id,
                         }
                     )
                 except Exception as exc:
                     api_calls, cost = adapter.usage_since(snapshot)
+                    stub = _byok_interrupted_stub(seeded, adapter, snapshot)
+                    _append_run_archive(runs_archive, stub)
                     interrupted.append(
                         {
                             "task_id": task.task_id,
@@ -257,12 +390,12 @@ def main(argv: list[str] | None = None) -> int:
                             "calls_used": adapter.calls_used,
                             "api_calls": api_calls,
                             "estimated_cost_usd": cost,
+                            "partial_run_id": stub.run_id,
                         }
                     )
 
     results, summaries = evaluate_batch(tasks, runs)
 
-    reports_dir = args.reports_dir
     exported = _export_reports(results, summaries, reports_dir)
     interrupted_path = _write_interrupted_log(reports_dir / "interrupted_runs.json", interrupted)
 
@@ -273,7 +406,10 @@ def main(argv: list[str] | None = None) -> int:
             f"Interrupted or skipped runs excluded from K: {len(interrupted)}. "
             f"See {interrupted_path}."
         )
-    print(f"Exported: {', '.join(str(path) for path in exported)}, {interrupted_path}")
+    print(
+        f"Exported: {', '.join(str(path) for path in exported)}, "
+        f"{interrupted_path}, {runs_archive}"
+    )
     return 0
 
 

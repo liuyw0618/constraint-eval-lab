@@ -278,10 +278,26 @@ def extract_json_object(
     return objects[-1]
 
 
+def _allocation_source(task: TaskSpec, payload: dict[str, Any]) -> dict[str, Any] | None:
+    """Return the object that holds every role_id, including a one-level wrapper."""
+    role_ids = [role.role_id for role in task.roles]
+    if all(role_id in payload for role_id in role_ids):
+        return payload
+    preferred = ("allocation", "final_allocation", "proposal")
+    for key in preferred:
+        nested = payload.get(key)
+        if isinstance(nested, dict) and all(role_id in nested for role_id in role_ids):
+            return nested
+    for value in payload.values():
+        if isinstance(value, dict) and all(role_id in value for role_id in role_ids):
+            return value
+    return None
+
+
 def parse_complete_allocation(task: TaskSpec, payload: dict[str, Any]) -> dict[str, float] | None:
     """Return a finite allocation for every role, or None on schema failure."""
-    source = payload.get("allocation") if isinstance(payload.get("allocation"), dict) else payload
-    if not isinstance(source, dict):
+    source = _allocation_source(task, payload)
+    if source is None:
         return None
     allocation: dict[str, float] = {}
     for role in task.roles:
@@ -335,7 +351,9 @@ def build_single_shot_prompt(task: TaskSpec) -> str:
         + "\n".join(role_lines)
         + "\nConditional exceptions:\n"
         + "\n".join(exception_lines)
-        + "\nReturn a JSON object with every role_id and a model-authored final_explanation string."
+        + "\nReply format: return one JSON object with every role_id as a numeric key. "
+        "You may wrap the split as {\"allocation\": {...}} or {\"final_allocation\": {...}}. "
+        "Include a model-authored final_explanation string on the outer object."
     )
 
 
@@ -447,10 +465,12 @@ class BYOKLLMAdapter:
                 estimated_cost_usd=cost,
             )
         except ProviderTransportError:
+            self.spent_cost_usd = None
             raise
         except (BudgetLimitExceededError, MissingAPIKeyError):
             raise
         except Exception as exc:
+            self.spent_cost_usd = None
             raise ProviderTransportError(f"Provider transport failed: {exc}") from exc
         self._record_completion_cost(completion)
         return completion
@@ -515,17 +535,30 @@ class BYOKLLMAdapter:
         raise ValueError(f"Unsupported provider {provider!r}.")
 
     def _extract_text(self, response: dict[str, Any]) -> str:
+        """Join every text block. A billed reply with no text is an empty completion."""
         provider = self.config.provider.lower()
         try:
             if provider in {"openai", "xai"}:
-                return str(response["choices"][0]["message"]["content"])
+                content = response["choices"][0]["message"].get("content")
+                return "" if content is None else str(content)
             if provider == "anthropic":
-                return str(response["content"][0]["text"])
+                blocks = response.get("content") or []
+                texts: list[str] = []
+                for block in blocks:
+                    if isinstance(block, dict) and isinstance(block.get("text"), str):
+                        texts.append(block["text"])
+                return "".join(texts)
             if provider == "google":
-                return str(response["candidates"][0]["content"]["parts"][0]["text"])
-        except (KeyError, IndexError, TypeError) as exc:
+                parts = response["candidates"][0]["content"].get("parts") or []
+                texts = [
+                    str(part["text"])
+                    for part in parts
+                    if isinstance(part, dict) and isinstance(part.get("text"), str)
+                ]
+                return "".join(texts)
+        except (KeyError, IndexError, TypeError, AttributeError) as exc:
             raise ProviderTransportError(
-                "Provider response did not contain completion text."
+                "Provider response did not contain a readable completion payload."
             ) from exc
         raise ValueError(f"Unsupported provider {provider!r}.")
 
@@ -553,6 +586,7 @@ class BYOKLLMAdapter:
                 final_explanation=dry_run_single_shot_explanation(task),
                 api_calls=0,
                 estimated_cost_usd=0.0,
+                protocol_arm="single_prompt",
             )
 
         payload = extract_json_object(completion.text, task)
@@ -578,4 +612,5 @@ class BYOKLLMAdapter:
             api_calls=1,
             estimated_cost_usd=completion.estimated_cost_usd,
             parse_failure_count=1 if parse_failed else 0,
+            protocol_arm="single_prompt",
         )

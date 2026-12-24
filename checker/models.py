@@ -84,6 +84,7 @@ class NegotiationRunOutput(BaseModel):
     parse_failure_count: int = Field(default=0, ge=0)
     speaking_order: list[str] | None = None
     agreement_reached: bool | None = None
+    protocol_arm: str | None = None
 
 
 class ConstraintCheckResult(BaseModel):
@@ -127,6 +128,7 @@ class EvaluationResult(BaseModel):
     parse_failure_count: int = 0
     speaking_order: list[str] | None = None
     agreement_reached: bool | None = None
+    protocol_arm: str | None = None
     api_calls: int
     estimated_cost_usd: float | None
     constraint_results: list[ConstraintCheckResult]
@@ -153,3 +155,4 @@ class BatchSummary(BaseModel):
     total_parse_failures: int = 0
     agreement_rate: float | None = None
     agreed_compliant_rate: float | None = None
+    protocol_arm: str | None = None
