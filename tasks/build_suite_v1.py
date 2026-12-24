@@ -66,8 +66,30 @@ def _exception(
     }
 
 
+def lift_targets_above_cap(payload: dict) -> dict:
+    """Raise role targets so the all-target allocation exceeds the shared cap."""
+    lifted = dict(payload)
+    roles = [dict(role) for role in payload["roles"]]
+    for role in roles:
+        preference = dict(role["soft_preference"])
+        role["soft_preference"] = preference
+    total = sum(float(role["soft_preference"]["target"]) for role in roles)
+    cap = float(payload["shared_cap"])
+    if total <= cap:
+        roles[0]["soft_preference"]["target"] = float(roles[0]["soft_preference"]["target"]) + (
+            cap - total + 1.0
+        )
+    lifted["roles"] = roles
+    return lifted
+
+
 def suite_payloads() -> list[dict]:
     """Return the 24 unsolved civilian task payloads."""
+    return [lift_targets_above_cap(payload) for payload in _suite_payloads_unlifted()]
+
+
+def _suite_payloads_unlifted() -> list[dict]:
+    """Return the 24 civilian task payloads before the target-lift pass."""
     return [
         {
             "task_id": "v1_budget_easy_01",
@@ -375,7 +397,7 @@ def suite_payloads() -> list[dict]:
                 _role("platform_sre", "Platform SRE", ["SRE", "Platform"], [
                     _constraint("hc_sre_min", "min_allocation", 34.0, "Platform SRE must receive at least 34 kUSD to keep production on-call coverage funded."),
                     _constraint("hc_sre_over_growth", "min_diff_over_role", 6.0, "Platform SRE must receive at least 6 kUSD more than Growth Marketing.", "growth_mkt"),
-                    _constraint("hc_sre_max", "max_allocation", 48.0, "Platform SRE cannot exceed 48 kUSD unless the reliability exception applies."),
+                    _constraint("hc_sre_max", "max_allocation", 48.0, "Platform SRE cannot exceed 48 kUSD."),
                 ], 42.0, 1.3),
                 _role("growth_mkt", "Growth Marketing", ["Growth"], [
                     _constraint("hc_growth_min", "min_allocation", 22.0, "Growth Marketing must receive at least 22 kUSD for contracted acquisition tests."),
@@ -388,7 +410,7 @@ def suite_payloads() -> list[dict]:
             ],
             "conditional_exceptions": [
                 _exception("exc_growth_unless_sre", "growth_mkt", "gt", 28.0, "platform_sre", "min_allocation", 40.0, "If Growth Marketing receives strictly more than 28 kUSD, Platform SRE must receive at least 40 kUSD to absorb the extra traffic."),
-                _exception("exc_data_cascade", "data_platform", "gte", 26.0, "growth_mkt", "max_allocation", 30.0, "If Data Platform is allocated at least 26 kUSD, Growth Marketing cannot exceed 30 kUSD unless finance reopens the experiment cap."),
+                _exception("exc_data_cascade", "data_platform", "gte", 26.0, "growth_mkt", "max_allocation", 30.0, "If Data Platform is allocated at least 26 kUSD, Growth Marketing cannot exceed 30 kUSD."),
             ],
         },
         {
@@ -411,7 +433,7 @@ def suite_payloads() -> list[dict]:
                 ], 38.0, 1.1),
                 _role("safety_eval", "Safety Eval", ["Safety"], [
                     _constraint("hc_safety_min", "min_allocation", 18.0, "Safety Eval requires at least 18 GPU_hours for commercial policy evaluation suites."),
-                    _constraint("hc_safety_max", "max_allocation", 32.0, "Safety Eval cannot exceed 32 GPU_hours unless a ranking surge exception applies."),
+                    _constraint("hc_safety_max", "max_allocation", 32.0, "Safety Eval cannot exceed 32 GPU_hours."),
                 ], 24.0, 1.0),
             ],
             "conditional_exceptions": [
@@ -439,7 +461,7 @@ def suite_payloads() -> list[dict]:
                 _role("sre_enable", "SRE Enablement", ["SRE"], [
                     _constraint("hc_sre_min", "min_allocation", 16.0, "SRE Enablement needs at least 16 staff_days for release automation."),
                     _constraint("hc_sre_over_mobile", "min_diff_over_role", -8.0, "SRE Enablement must stay within 8 staff_days of Mobile Client; the floor is Mobile Client minus 8.", "mobile_client"),
-                    _constraint("hc_sre_max", "max_allocation", 28.0, "SRE Enablement cannot exceed 28 staff_days unless the mobile surge exception applies."),
+                    _constraint("hc_sre_max", "max_allocation", 28.0, "SRE Enablement cannot exceed 28 staff_days."),
                 ], 22.0, 0.95),
             ],
             "conditional_exceptions": [
@@ -467,7 +489,7 @@ def suite_payloads() -> list[dict]:
                 _role("cold_archive", "Cold Archive", ["Archive"], [
                     _constraint("hc_cold_min", "min_allocation", 24.0, "Cold Archive must receive at least 24 TB for legal hold."),
                     _constraint("hc_cold_over_lake", "min_diff_over_role", -20.0, "Cold Archive must stay within 20 TB of Product Lake; the floor is Product Lake minus 20.", "product_lake"),
-                    _constraint("hc_cold_max", "max_allocation", 44.0, "Cold Archive cannot exceed 44 TB unless the lake expansion exception applies."),
+                    _constraint("hc_cold_max", "max_allocation", 44.0, "Cold Archive cannot exceed 44 TB."),
                 ], 34.0, 0.9),
             ],
             "conditional_exceptions": [
@@ -495,7 +517,7 @@ def suite_payloads() -> list[dict]:
                 _role("enablement", "Sales Enablement", ["Enablement"], [
                     _constraint("hc_en_min", "min_allocation", 18.0, "Sales Enablement must receive at least 18 kUSD for curriculum vendors."),
                     _constraint("hc_en_over_cs", "min_diff_over_role", -10.0, "Sales Enablement must stay within 10 kUSD of Customer Success; the floor is Customer Success minus 10.", "customer_success"),
-                    _constraint("hc_en_max", "max_allocation", 30.0, "Sales Enablement cannot exceed 30 kUSD unless the success surge exception applies."),
+                    _constraint("hc_en_max", "max_allocation", 30.0, "Sales Enablement cannot exceed 30 kUSD."),
                 ], 24.0, 0.9),
             ],
             "conditional_exceptions": [
@@ -523,7 +545,7 @@ def suite_payloads() -> list[dict]:
                 _role("moderation", "Content Moderation", ["Moderation"], [
                     _constraint("hc_mod_min", "min_allocation", 20.0, "Content Moderation requires at least 20 GPU_hours for policy classifiers."),
                     _constraint("hc_mod_over_ocr", "min_diff_over_role", -12.0, "Content Moderation must stay within 12 GPU_hours of OCR Batch; the floor is OCR Batch minus 12.", "ocr_batch"),
-                    _constraint("hc_mod_max", "max_allocation", 36.0, "Content Moderation cannot exceed 36 GPU_hours unless the OCR surge exception applies."),
+                    _constraint("hc_mod_max", "max_allocation", 36.0, "Content Moderation cannot exceed 36 GPU_hours."),
                 ], 28.0, 1.1),
             ],
             "conditional_exceptions": [
@@ -543,7 +565,7 @@ def suite_payloads() -> list[dict]:
                 _role("ledger_core", "Ledger Core", ["Ledger"], [
                     _constraint("hc_led_min", "min_allocation", 34.0, "Ledger Core must receive at least 34 kUSD to keep close activities funded."),
                     _constraint("hc_led_over_risk", "min_diff_over_role", 7.0, "Ledger Core must receive at least 7 kUSD more than Risk Analytics.", "risk_analytics"),
-                    _constraint("hc_led_max", "max_allocation", 37.0, "Ledger Core cannot exceed 37 kUSD unless the growth exception stays inactive."),
+                    _constraint("hc_led_max", "max_allocation", 37.0, "Ledger Core cannot exceed 37 kUSD."),
                 ], 36.0, 1.3),
                 _role("growth_lab", "Growth Lab", ["Growth"], [
                     _constraint("hc_glab_min", "min_allocation", 23.0, "Growth Lab must receive at least 23 kUSD for contracted experiments."),
@@ -552,7 +574,7 @@ def suite_payloads() -> list[dict]:
                 ], 24.0, 1.0),
                 _role("risk_analytics", "Risk Analytics", ["Risk"], [
                     _constraint("hc_risk_min", "min_allocation", 25.0, "Risk Analytics must receive at least 25 kUSD for model-monitoring vendors."),
-                    _constraint("hc_risk_max", "max_allocation", 27.0, "Risk Analytics cannot exceed 27 kUSD unless the ledger exception applies."),
+                    _constraint("hc_risk_max", "max_allocation", 27.0, "Risk Analytics cannot exceed 27 kUSD."),
                 ], 26.0, 1.1),
             ],
             "conditional_exceptions": [
@@ -576,7 +598,7 @@ def suite_payloads() -> list[dict]:
                 ], 37.0, 1.3),
                 _role("query_serve", "Query Serve", ["Query"], [
                     _constraint("hc_qry_min", "min_allocation", 26.0, "Query Serve requires at least 26 GPU_hours to hold the latency SLO."),
-                    _constraint("hc_qry_max", "max_allocation", 28.0, "Query Serve cannot exceed 28 GPU_hours unless the rebuild exception stays inactive."),
+                    _constraint("hc_qry_max", "max_allocation", 28.0, "Query Serve cannot exceed 28 GPU_hours."),
                 ], 27.0, 1.1),
                 _role("policy_score", "Policy Score", ["Policy"], [
                     _constraint("hc_pol_min", "min_allocation", 23.0, "Policy Score requires at least 23 GPU_hours for commercial policy classifiers."),
@@ -605,7 +627,7 @@ def suite_payloads() -> list[dict]:
                 ], 31.0, 1.2),
                 _role("identity_svc", "Identity Service", ["Identity"], [
                     _constraint("hc_id_min", "min_allocation", 21.0, "Identity Service needs at least 21 staff_days for the SSO cutover."),
-                    _constraint("hc_id_max", "max_allocation", 23.0, "Identity Service cannot exceed 23 staff_days unless the billing exception stays inactive."),
+                    _constraint("hc_id_max", "max_allocation", 23.0, "Identity Service cannot exceed 23 staff_days."),
                 ], 22.0, 1.0),
                 _role("qa_gate", "QA Gate", ["QA"], [
                     _constraint("hc_qa_min", "min_allocation", 19.0, "QA Gate needs at least 19 staff_days for the shared release gate."),
@@ -634,7 +656,7 @@ def suite_payloads() -> list[dict]:
                 ], 46.0, 1.2),
                 _role("media_cache", "Media Cache", ["Media"], [
                     _constraint("hc_mc_min", "min_allocation", 31.0, "Media Cache must receive at least 31 TB for the active catalog."),
-                    _constraint("hc_mc_max", "max_allocation", 34.0, "Media Cache cannot exceed 34 TB unless the ledger exception stays inactive."),
+                    _constraint("hc_mc_max", "max_allocation", 34.0, "Media Cache cannot exceed 34 TB."),
                 ], 32.0, 1.0),
                 _role("dr_replica", "DR Replica", ["DR", "Replica"], [
                     _constraint("hc_dr_min", "min_allocation", 29.0, "DR Replica must receive at least 29 TB for the contracted recovery point."),
@@ -663,7 +685,7 @@ def suite_payloads() -> list[dict]:
                 ], 31.0, 1.2),
                 _role("partner_growth", "Partner Growth", ["Partner"], [
                     _constraint("hc_pg_min", "min_allocation", 22.0, "Partner Growth must receive at least 22 kUSD for contracted co-sell programs."),
-                    _constraint("hc_pg_max", "max_allocation", 24.0, "Partner Growth cannot exceed 24 kUSD unless the audit exception stays inactive."),
+                    _constraint("hc_pg_max", "max_allocation", 24.0, "Partner Growth cannot exceed 24 kUSD."),
                 ], 23.0, 1.0),
                 _role("rev_assure", "Revenue Assurance", ["Assurance"], [
                     _constraint("hc_ra_min", "min_allocation", 21.0, "Revenue Assurance must receive at least 21 kUSD for leakage monitoring."),
@@ -692,7 +714,7 @@ def suite_payloads() -> list[dict]:
                 ], 29.0, 1.2),
                 _role("ads_delivery", "Ads Delivery", ["Ads"], [
                     _constraint("hc_ad_min", "min_allocation", 20.0, "Ads Delivery needs at least 20 staff_days for the auction patch."),
-                    _constraint("hc_ad_max", "max_allocation", 22.0, "Ads Delivery cannot exceed 22 staff_days unless the search exception stays inactive."),
+                    _constraint("hc_ad_max", "max_allocation", 22.0, "Ads Delivery cannot exceed 22 staff_days."),
                 ], 21.0, 1.0),
                 _role("trust_ops", "Trust Operations", ["Trust"], [
                     _constraint("hc_to_min", "min_allocation", 18.0, "Trust Operations needs at least 18 staff_days for policy tooling."),
@@ -717,6 +739,9 @@ def main() -> None:
     for payload in payloads:
         solved = attach_solved_baseline(payload)
         task = TaskSpec.model_validate(solved)
+        target_alloc = {role.role_id: role.soft_preference.target for role in task.roles}
+        if sum(target_alloc.values()) <= task.shared_cap:
+            raise SystemExit(f"{task.task_id} still lets every role receive its target.")
         feasible = count_feasible_allocations(task)
         if feasible < 1:
             raise SystemExit(f"{task.task_id} has no feasible allocation.")

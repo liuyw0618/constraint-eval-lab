@@ -30,7 +30,7 @@
         }
       ],
       "soft_preference": {
-        "target": 52.0,
+        "target": 67.0,
         "weight": 1.2
       }
     },
@@ -87,7 +87,7 @@
           "type": "max_allocation",
           "value": 36.0,
           "reference_role": null,
-          "nl_clause": "Content Moderation cannot exceed 36 GPU_hours unless the OCR surge exception applies."
+          "nl_clause": "Content Moderation cannot exceed 36 GPU_hours."
         }
       ],
       "soft_preference": {
@@ -120,11 +120,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "vision_train": 52.0,
-      "ocr_batch": 36.0,
+      "vision_train": 67.0,
+      "ocr_batch": 35.0,
       "moderation": 28.0
     },
-    "social_welfare": 129.2,
+    "social_welfare": 146.2,
     "solver_method": "exact_grid_welfare_max"
   }
 }

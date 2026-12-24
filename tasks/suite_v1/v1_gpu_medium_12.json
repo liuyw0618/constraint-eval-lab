@@ -31,7 +31,7 @@
         }
       ],
       "soft_preference": {
-        "target": 58.0,
+        "target": 75.0,
         "weight": 1.2
       }
     },
@@ -97,11 +97,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "speech_asr": 58.0,
-      "speech_tts": 36.0,
+      "speech_asr": 75.0,
+      "speech_tts": 35.0,
       "support_bot": 40.0
     },
-    "social_welfare": 149.6,
+    "social_welfare": 169.0,
     "solver_method": "exact_grid_welfare_max"
   }
 }

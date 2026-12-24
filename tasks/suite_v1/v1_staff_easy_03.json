@@ -23,7 +23,7 @@
         }
       ],
       "soft_preference": {
-        "target": 36.0,
+        "target": 39.0,
         "weight": 1.2
       }
     },
@@ -89,11 +89,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "checkout_api": 36.0,
+      "checkout_api": 39.0,
       "catalog_web": 30.0,
-      "qa_release": 22.0
+      "qa_release": 21.0
     },
-    "social_welfare": 93.0,
+    "social_welfare": 95.7,
     "solver_method": "exact_grid_welfare_max"
   }
 }

@@ -33,11 +33,11 @@
           "type": "max_allocation",
           "value": 37.0,
           "reference_role": null,
-          "nl_clause": "Ledger Core cannot exceed 37 kUSD unless the growth exception stays inactive."
+          "nl_clause": "Ledger Core cannot exceed 37 kUSD."
         }
       ],
       "soft_preference": {
-        "target": 36.0,
+        "target": 37.0,
         "weight": 1.3
       }
     },
@@ -94,7 +94,7 @@
           "type": "max_allocation",
           "value": 27.0,
           "reference_role": null,
-          "nl_clause": "Risk Analytics cannot exceed 27 kUSD unless the ledger exception applies."
+          "nl_clause": "Risk Analytics cannot exceed 27 kUSD."
         }
       ],
       "soft_preference": {
@@ -127,11 +127,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "ledger_core": 36.0,
+      "ledger_core": 37.0,
       "growth_lab": 24.0,
-      "risk_analytics": 26.0
+      "risk_analytics": 25.0
     },
-    "social_welfare": 99.4,
+    "social_welfare": 99.6,
     "solver_method": "exact_grid_welfare_max"
   }
 }

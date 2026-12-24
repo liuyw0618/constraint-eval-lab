@@ -30,7 +30,7 @@
         }
       ],
       "soft_preference": {
-        "target": 50.0,
+        "target": 59.0,
         "weight": 1.3
       }
     },
@@ -87,7 +87,7 @@
           "type": "max_allocation",
           "value": 32.0,
           "reference_role": null,
-          "nl_clause": "Safety Eval cannot exceed 32 GPU_hours unless a ranking surge exception applies."
+          "nl_clause": "Safety Eval cannot exceed 32 GPU_hours."
         }
       ],
       "soft_preference": {
@@ -120,11 +120,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "foundation_train": 50.0,
+      "foundation_train": 59.0,
       "rank_serve": 38.0,
-      "safety_eval": 24.0
+      "safety_eval": 23.0
     },
-    "social_welfare": 130.8,
+    "social_welfare": 141.5,
     "solver_method": "exact_grid_welfare_max"
   }
 }

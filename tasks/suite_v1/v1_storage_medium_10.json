@@ -30,7 +30,7 @@
         }
       ],
       "soft_preference": {
-        "target": 68.0,
+        "target": 89.0,
         "weight": 1.2
       }
     },
@@ -97,11 +97,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "order_history": 68.0,
-      "cdn_logs": 40.0,
+      "order_history": 89.0,
+      "cdn_logs": 39.0,
       "ml_datasets": 52.0
     },
-    "social_welfare": 174.8,
+    "social_welfare": 199.1,
     "solver_method": "exact_grid_welfare_max"
   }
 }
