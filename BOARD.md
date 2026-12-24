@@ -41,12 +41,13 @@ Single civilian Python codebase driving four parallel tracks:
 | W3-02 | Track 3/5 | Final W2-12 green-light verdict + `SPEC.md` v0.3.1 + compilable `paper13/main.tex` (arXiv 7p / LNCS 8.6p) + `references.bib` + `reproduce.md` + `portfolio/prd_and_interview_plan.md` | `Claude` | Merged via PR #6; 1 remaining paid-run blocker (`runs.jsonl` raw transcript archival) logged in `DISPATCH/inbox/w2_12_greenlight.md` |
 | W3-03 | Track 1/4/5 | Archive raw `NegotiationRunOutput` transcripts (`runs.jsonl`) + `--rescore` + `final_allocation` wrapper & empty-text billing fixes + `--full-info` 3rd ablation arm + `anac_scml/agent_skeleton.py` | `Grok` | Merged via `feat/grok-w3-03-archive-and-arms` (`83ce234`) |
 | W3-04 | Track 5 | `SPEC.md` v0.3.2 (3 arms + `runs.jsonl`/`--rescore`) + 8-page LNCS `paper13/main.tex` + `suite_v1` benchmark & SDK audit (`DISPATCH/inbox/w3_suite_v1_review.md`) | `Claude` | Merged via PR #7; caught target-feasibility trap, 13 "unless" wording mismatches, and Anthropic/OpenAI SDK parameter issues |
+| W3-05 | Track 1/5 | Fix all 3 `DISPATCH/inbox/w3_suite_v1_review.md` blockers (0/24 trivial-target pass rate, 13 `"unless"` wording fixes + `budget_hard_13`, Anthropic/OpenAI SDK compatibility) | `Grok` | Merged via `feat/grok-w3-05-suite-fix` (`2104ab9`); `159 passed`; `reports/suite_v1_mock/` regenerated with `runs.jsonl` |
 
 ## Doing
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
-| W3-05 | Track 1/5 | Fix all 3 `DISPATCH/inbox/w3_suite_v1_review.md` blockers before paid runs: raise `suite_v1` targets so trivial "everyone gets target" fails (0/24 instead of 24/24), remove mismatched `"unless"` wording on 13 unconditional max constraints, and send model-compatible sampling/token params (Anthropic temperature / OpenAI `max_completion_tokens`) | `Grok` | Trivial give-everyone-target policy scores 0/24 on `suite_v1`; all 24 solver baselines re-verified; `pytest` green |
+| W3-06 | Track 1/5 | Final 5-point verification of `W3-03` + `W3-05` + sync `paper13/reproduce.md` (`--rescore` args) & Table 2 in `paper13/main.tex` (verify LNCS <= 8 pages) | `Claude` | Final green-light verdict for 12-call live pilot; docs & code 100% synced |
 
 ## Todo (Wave 2 Queue — Quota-Balanced: Grok + Claude Primary)
 
