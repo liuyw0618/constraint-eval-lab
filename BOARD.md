@@ -42,12 +42,13 @@ Single civilian Python codebase driving four parallel tracks:
 | W3-03 | Track 1/4/5 | Archive raw `NegotiationRunOutput` transcripts (`runs.jsonl`) + `--rescore` + `final_allocation` wrapper & empty-text billing fixes + `--full-info` 3rd ablation arm + `anac_scml/agent_skeleton.py` | `Grok` | Merged via `feat/grok-w3-03-archive-and-arms` (`83ce234`) |
 | W3-04 | Track 5 | `SPEC.md` v0.3.2 (3 arms + `runs.jsonl`/`--rescore`) + 8-page LNCS `paper13/main.tex` + `suite_v1` benchmark & SDK audit (`DISPATCH/inbox/w3_suite_v1_review.md`) | `Claude` | Merged via PR #7; caught target-feasibility trap, 13 "unless" wording mismatches, and Anthropic/OpenAI SDK parameter issues |
 | W3-05 | Track 1/5 | Fix all 3 `DISPATCH/inbox/w3_suite_v1_review.md` blockers (0/24 trivial-target pass rate, 13 `"unless"` wording fixes + `budget_hard_13`, Anthropic/OpenAI SDK compatibility) | `Grok` | Merged via `feat/grok-w3-05-suite-fix` (`2104ab9`); `159 passed`; `reports/suite_v1_mock/` regenerated with `runs.jsonl` |
+| W3-06 | Track 1/5 | Final 5-point verification of `W3-03` + `W3-05` + sync `paper13/reproduce.md`, `SPEC.md` v0.3.3 & 8-page LNCS `paper13/main.tex` | `Claude` | Merged via PR #8; all 24 baselines unique/optimal with 0 ties; 5 final pre-full-data fixes logged in `DISPATCH/inbox/w3_06_final_check.md` |
 
 ## Doing
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
-| W3-06 | Track 1/5 | Final 5-point verification of `W3-03` + `W3-05` + sync `paper13/reproduce.md` (`--rescore` args) & Table 2 in `paper13/main.tex` (verify LNCS <= 8 pages) | `Claude` | Final green-light verdict for 12-call live pilot; docs & code 100% synced |
+| W3-07 | Track 1/5 | Apply all 5 final fixes in `DISPATCH/inbox/w3_06_final_check.md` (stronger targets defeating 1-unit-cut constraint-blind policies on all 18 non-easy tasks, Claude 5+/GPT-5 temperature guard, reasoning-token output budget + `finish_reason` archival, no-clobber `runs.jsonl`, archive metadata + task hash) | `Grok` | Constraint-blind 1-unit-cut policy fails on all 18 medium/hard/deadlock tasks; `pytest` green |
 
 ## Todo (Wave 2 Queue — Quota-Balanced: Grok + Claude Primary)
 
