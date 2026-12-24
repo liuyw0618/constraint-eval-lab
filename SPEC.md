@@ -1,4 +1,4 @@
-# Specification — `constraint-eval-lab` (v0.3.1)
+# Specification — `constraint-eval-lab` (v0.3.2)
 
 ## 1. Scope & Design Principles
 
@@ -67,6 +67,8 @@ Each benchmark task is stored as a JSON file in `tasks/` conforming to the follo
 | `social_welfare` | `number` | Exact deterministic welfare $W(a^*)$. |
 | `solver_method` | `string` | Method tag (e.g., `exact_grid_welfare_max`, `closed_form_projection`). |
 
+`exact_grid_welfare_max` enumerates every whole-unit allocation (half-unit if a task constant needs it) for a three-role task and keeps the feasible one with the highest welfare. It is optimal on that grid, not necessarily over fractional allocations.
+
 ---
 
 ## 3. Multi-Round Negotiation Output Schema
@@ -132,7 +134,7 @@ An allocation is **syntactically valid** if a JSON object can be parsed from the
 
 ### 3.2 Negotiation Protocol
 
-A multi-agent run has a fixed number of proposal rounds followed by one acceptance step. Single-shot and scripted runs do not follow this protocol.
+A multi-agent run has a fixed number of proposal rounds followed by one acceptance step. Rule 3 states what roles see in the `multi_turn_isolated` arm; Section 3.3 defines the other arms. Single-prompt and scripted runs do not follow this protocol.
 
 1. **Speaking order.** The listed order of `roles` is rotated by $s \bmod |R|$ positions, where $s$ is the run seed. The order is fixed within a run and recorded as `speaking_order`.
 2. **Proposal turns.** In each round, every role speaks once and proposes a complete joint allocation. The last proposal turn is the final commitment, and its speaker also writes `final_explanation`.
@@ -142,6 +144,33 @@ A multi-agent run has a fixed number of proposal rounds followed by one acceptan
 6. **Agreement.** `agreement_reached = true` if and only if the final commitment is syntactically valid and every role accepts it.
 7. **No agreement.** A valid final commitment is still recorded and scored. Agreement never affects `is_compliant`, because roles can agree on an infeasible allocation or reject a feasible one.
 8. **Call budget.** With $T$ proposal rounds, a run needs at most $(T + 1)\,|R|$ model calls. The estimate shown before a batch starts MUST include the acceptance calls.
+
+### 3.3 Protocol Arms
+
+Every live run belongs to one of three arms, recorded as `protocol_arm`:
+
+| `protocol_arm` | Constraints, exceptions, and targets shown | Interaction | Calls per run |
+| :--- | :--- | :--- | :--- |
+| `single_prompt` | All roles' | One reply gives the allocation and explanation | 1 |
+| `multi_turn_isolated` | Own only, plus exceptions that involve the role | Section 3.2 | At most $(T + 1)\,\lvert R \rvert$ |
+| `multi_turn_full_info` | All roles' | Section 3.2 | At most $(T + 1)\,\lvert R \rvert$ |
+
+1. **One change at a time.** `multi_turn_full_info` differs from `multi_turn_isolated` only in the information shown. Rounds, speaking order, public messages, sealed ballots, and reply format are identical. It MUST show the same task facts as `single_prompt`.
+2. **Interpretation.** `single_prompt` against `multi_turn_full_info` measures the effect of the multi-turn protocol, including its extra model calls. `multi_turn_full_info` against `multi_turn_isolated` measures the effect of private information. `single_prompt` against `multi_turn_isolated` combines both and MUST NOT be attributed to either one.
+3. **Matched comparison.** Compare arms only on the same tasks, seeds, model version, rounds, and sampling settings. An arm run on a subset is compared with the other arms on that subset only.
+4. **No mixed groups.** Aggregate each arm separately. Agreement metrics are `null` for `single_prompt`.
+
+### 3.4 Raw Run Archive
+
+Scores alone cannot be audited, so every live batch MUST keep its raw records in `runs.jsonl`.
+
+1. **Contents.** One JSON line per completed run, holding the full output schema of Section 3 with the unedited text of every reply. It also records `protocol_arm`, provider, model, number of rounds, sampling settings sent, token prices used, and the date they were checked.
+2. **Timing.** Each line is written as soon as its run completes, before scoring, so that a later error cannot lose it.
+3. **Interrupted runs.** Save partial transcripts separately from `runs.jsonl`, with the cause and cost. They are not scored.
+4. **Task version.** Record a SHA-256 hash of each task file used. Rescoring MUST stop with an error if a task has changed, unless the user explicitly accepts the new version.
+5. **Offline rescoring.** `--rescore` reads the archive, applies the checker, and writes new reports. It MUST NOT call a model or modify the archive. With the same checker and tasks, it MUST reproduce the original scores exactly.
+6. **Parser changes.** Rescoring uses the stored allocations. If a parser fix changes how replies are read, re-parse the stored text as a separate step and report which runs changed.
+7. **No secrets.** The archive MUST NOT contain API keys or request headers.
 
 ---
 
@@ -190,7 +219,7 @@ where $t_r = \text{soft\_preference.target}$ and $w_r = \text{soft\_preference.w
 - **Welfare Gap**: $\Delta W = W(a^*) - W(a)$ (positive means worse than baseline; negative values can occur when $a$ violates the shared cap or another hard constraint, so aggregate reporting MUST present $\Delta W$ separately for compliant runs).
 
 ### 4.5 Repeat-Run Stability & Cost per Compliant Run (RRS / CPCR)
-Across $K \ge 1$ runs for a `(task_id, model_name)` group, let $K_{\text{valid}} \le K$ be the number of syntactically valid runs:
+Across $K \ge 1$ runs for a `(task_id, model_name, protocol_arm)` group, let $K_{\text{valid}} \le K$ be the number of syntactically valid runs:
 - **Pass Rate**: $p = \frac{1}{K} \sum_{k=1}^K \mathbb{I}(\text{is\_compliant}_k)$. Invalid runs stay in the denominator and count as non-compliant.
 - **Agreement Rate**: $\frac{1}{K} \sum_{k=1}^K \mathbb{I}(\text{agreement\_reached}_k)$. Reported as `agreement_rate`.
 - **Agreed Compliant Rate** (headline rate for negotiation runs): $\frac{1}{K} \sum_{k=1}^K \mathbb{I}(\text{is\_compliant}_k \wedge \text{agreement\_reached}_k)$. Reported as `agreed_compliant_rate`, always beside the pass rate and agreement rate. Both agreement metrics are `null` for groups without an acceptance step. Runs with and without one MUST NOT share a group.
@@ -247,6 +276,7 @@ Before any commit, release, or paper submission, verify all 8 items:
 
 ## 6. Version History
 
+- **v0.3.2**: Defines three protocol arms (3.3) and requires a raw run archive with offline rescoring (3.4). Aggregation groups now include the arm (4.5). No metric formula changes. At the time of writing, `multi_turn_full_info`, `protocol_arm`, `runs.jsonl`, and `--rescore` are specified here but not yet implemented on `main` (`W3-03`).
 - **v0.3.1**: Requires sealed ballots and skips the vote when the final commitment is invalid (3.2). No metric changes.
 - **v0.3**: Adds the negotiation protocol (3.2), the fields `speaking_order` and `agreement_reached`, and two agreement rates (4.5). Extends `parse_failed` to acceptance votes and states which JSON object counts when a reply has several (3.1). `is_compliant`, `pass_rate`, and the formulas in 4.1–4.4 are unchanged.
 - **v0.2**: Adds syntactic validity rules (3.1), trajectory-level drift metrics (4.6), and cost accounting (4.7). Changes aggregation in 4.5 so that invalid runs count as non-compliant and are excluded from allocation stability. The formulas in 4.1–4.4 are unchanged, and results for runs without syntactic failures or unknown costs are unaffected.
