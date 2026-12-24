@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -23,6 +24,8 @@ from runners.llm_adapter import (
     BudgetLimitExceededError,
     MissingAPIKeyError,
     ProviderTransportError,
+    load_token_prices_per_million,
+    resolve_max_output_tokens,
 )
 from runners.mock_runner import run_mock_suite
 from runners.negotiation_runner import (
@@ -30,7 +33,7 @@ from runners.negotiation_runner import (
     required_negotiation_calls,
     run_negotiation,
 )
-from tasks.loader import DEFAULT_TASKS_DIR, load_all_tasks
+from tasks.loader import DEFAULT_TASKS_DIR, load_all_tasks, load_task_hashes
 
 SUITE_DIRS = {
     "core": DEFAULT_TASKS_DIR,
@@ -116,8 +119,26 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--max-output-tokens",
         type=int,
-        default=2048,
-        help="Maximum output tokens shared by every live provider. Defaults to 2048.",
+        default=None,
+        help=(
+            "Maximum output tokens. Defaults to 2048, or 8192 for reasoning models "
+            "when this flag is omitted."
+        ),
+    )
+    parser.add_argument(
+        "--no-temperature",
+        action="store_true",
+        help="Omit temperature from every provider request.",
+    )
+    parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Allow replacing a non-empty runs.jsonl archive in --reports-dir.",
+    )
+    parser.add_argument(
+        "--accept-task-mismatch",
+        action="store_true",
+        help="Allow --rescore to continue after a task file hash mismatch, with a warning.",
     )
     parser.add_argument(
         "--full-info",
@@ -156,10 +177,44 @@ def _write_interrupted_log(path: Path, records: list[dict]) -> Path:
     return path
 
 
-def _reset_runs_archive(path: Path) -> Path:
+def _archive_is_nonempty(path: Path) -> bool:
+    return path.exists() and path.stat().st_size > 0 and bool(path.read_text(encoding="utf-8").strip())
+
+
+def _reset_runs_archive(path: Path, *, overwrite: bool) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
+    if _archive_is_nonempty(path) and not overwrite:
+        raise SystemExit(
+            f"Refusing to overwrite non-empty archive {path}. "
+            "Use a new --reports-dir or pass --overwrite."
+        )
     path.write_text("", encoding="utf-8")
     return path
+
+
+def _price_config() -> dict[str, object]:
+    input_cost, output_cost = load_token_prices_per_million()
+    return {
+        "input_cost_per_1m": input_cost,
+        "output_cost_per_1m": output_cost,
+        "price_checked_date": os.environ.get("EVAL_PRICE_CHECKED_DATE"),
+    }
+
+
+def _stamp_run(
+    run: NegotiationRunOutput,
+    *,
+    task_hashes: dict[str, str],
+    sampling_settings: dict[str, object],
+    price_config: dict[str, object],
+) -> NegotiationRunOutput:
+    return run.model_copy(
+        update={
+            "task_sha256": task_hashes.get(run.task_id),
+            "sampling_settings": sampling_settings,
+            "price_config": price_config,
+        }
+    )
 
 
 def _append_run_archive(path: Path, run: NegotiationRunOutput) -> Path:
@@ -222,13 +277,38 @@ def _byok_interrupted_stub(
     )
 
 
-def _rescore(args: argparse.Namespace, tasks: dict) -> int:
+def _rescore(args: argparse.Namespace, tasks: dict, tasks_dir: Path) -> int:
     archived = _load_archived_runs(args.rescore)
     missing = sorted({run.task_id for run in archived if run.task_id not in tasks})
     if missing:
         raise SystemExit(
             "Archived runs reference unknown task_id values: " + ", ".join(missing)
         )
+    current_hashes = load_task_hashes(tasks_dir)
+    mismatches: list[str] = []
+    missing_hashes: list[str] = []
+    for run in archived:
+        current = current_hashes.get(run.task_id)
+        if run.task_sha256 is None:
+            missing_hashes.append(run.run_id)
+            continue
+        if current != run.task_sha256:
+            mismatches.append(
+                f"{run.run_id}: archived {run.task_sha256} != current {current}"
+            )
+    if missing_hashes:
+        print(
+            "Warning: archived runs are missing task_sha256: "
+            + ", ".join(missing_hashes[:8])
+            + ("..." if len(missing_hashes) > 8 else "")
+        )
+    if mismatches:
+        detail = "; ".join(mismatches)
+        if not args.accept_task_mismatch:
+            raise SystemExit(
+                "Task file hash mismatch; refusing to rescore. " + detail
+            )
+        print("Warning: task file hash mismatch accepted by --accept-task-mismatch. " + detail)
     scored = [run for run in archived if not str(run.run_id).endswith("_interrupted")]
     results, summaries = evaluate_batch(tasks, scored)
     reports_dir: Path = args.reports_dir
@@ -261,14 +341,25 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"No task JSON files found in {tasks_dir}")
 
     if args.rescore is not None:
-        return _rescore(args, tasks)
+        return _rescore(args, tasks, tasks_dir)
 
     dry_run = (not args.live) or args.dry_run
     interrupted: list[dict] = []
     reports_dir: Path = args.reports_dir
-    runs_archive = _reset_runs_archive(reports_dir / "runs.jsonl")
+    runs_archive = _reset_runs_archive(reports_dir / "runs.jsonl", overwrite=args.overwrite)
+    task_hashes = load_task_hashes(tasks_dir)
+    price_config = _price_config()
     if args.mode == "mock":
-        runs = run_mock_suite(tasks, seeds)
+        sampling_settings = {"mode": "mock", "api_calls": 0}
+        runs = [
+            _stamp_run(
+                run,
+                task_hashes=task_hashes,
+                sampling_settings=sampling_settings,
+                price_config=price_config,
+            )
+            for run in run_mock_suite(tasks, seeds)
+        ]
         for run in runs:
             _append_run_archive(runs_archive, run)
     else:
@@ -281,16 +372,21 @@ def main(argv: list[str] | None = None) -> int:
             f"Estimated adapter calls for this {args.mode} batch: {required}. "
             f"Call budget: {max_calls}."
         )
+        temperature = None if args.no_temperature else args.temperature
+        max_output_tokens = resolve_max_output_tokens(
+            args.provider, args.model, args.max_output_tokens
+        )
         adapter = BYOKLLMAdapter(
             BYOKAdapterConfig(
                 provider=args.provider,
                 model_name=args.model,
                 dry_run=dry_run,
                 max_calls=max_calls,
-                temperature=args.temperature,
-                max_output_tokens=args.max_output_tokens,
+                temperature=temperature,
+                max_output_tokens=max_output_tokens,
             )
         )
+        sampling_settings = adapter.sampling_snapshot()
         runs = []
         stop_batch = False
         for task_id in sorted(tasks):
@@ -320,6 +416,12 @@ def main(argv: list[str] | None = None) -> int:
                         )
                     else:
                         completed = adapter.run_task(seeded)
+                    completed = _stamp_run(
+                        completed,
+                        task_hashes=task_hashes,
+                        sampling_settings=sampling_settings,
+                        price_config=price_config,
+                    )
                     runs.append(completed)
                     _append_run_archive(runs_archive, completed)
                     completed_results, completed_summaries = evaluate_batch(tasks, runs)
@@ -327,7 +429,15 @@ def main(argv: list[str] | None = None) -> int:
                     _write_interrupted_log(reports_dir / "interrupted_runs.json", interrupted)
                 except NegotiationInterruptedError as exc:
                     api_calls, cost = adapter.usage_since(snapshot)
-                    _append_run_archive(runs_archive, exc.partial)
+                    _append_run_archive(
+                        runs_archive,
+                        _stamp_run(
+                            exc.partial,
+                            task_hashes=task_hashes,
+                            sampling_settings=sampling_settings,
+                            price_config=price_config,
+                        ),
+                    )
                     cause = exc.cause or exc.__cause__
                     call_limit = isinstance(cause, BudgetLimitExceededError)
                     interrupted.append(
@@ -346,7 +456,12 @@ def main(argv: list[str] | None = None) -> int:
                         stop_batch = True
                 except BudgetLimitExceededError as exc:
                     api_calls, cost = adapter.usage_since(snapshot)
-                    stub = _byok_interrupted_stub(seeded, adapter, snapshot)
+                    stub = _stamp_run(
+                        _byok_interrupted_stub(seeded, adapter, snapshot),
+                        task_hashes=task_hashes,
+                        sampling_settings=sampling_settings,
+                        price_config=price_config,
+                    )
                     _append_run_archive(runs_archive, stub)
                     interrupted.append(
                         {
@@ -363,7 +478,12 @@ def main(argv: list[str] | None = None) -> int:
                     stop_batch = True
                 except (MissingAPIKeyError, ProviderTransportError, RuntimeError) as exc:
                     api_calls, cost = adapter.usage_since(snapshot)
-                    stub = _byok_interrupted_stub(seeded, adapter, snapshot)
+                    stub = _stamp_run(
+                        _byok_interrupted_stub(seeded, adapter, snapshot),
+                        task_hashes=task_hashes,
+                        sampling_settings=sampling_settings,
+                        price_config=price_config,
+                    )
                     _append_run_archive(runs_archive, stub)
                     interrupted.append(
                         {
@@ -379,7 +499,12 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 except Exception as exc:
                     api_calls, cost = adapter.usage_since(snapshot)
-                    stub = _byok_interrupted_stub(seeded, adapter, snapshot)
+                    stub = _stamp_run(
+                        _byok_interrupted_stub(seeded, adapter, snapshot),
+                        task_hashes=task_hashes,
+                        sampling_settings=sampling_settings,
+                        price_config=price_config,
+                    )
                     _append_run_archive(runs_archive, stub)
                     interrupted.append(
                         {

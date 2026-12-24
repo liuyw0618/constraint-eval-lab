@@ -30,7 +30,7 @@
         }
       ],
       "soft_preference": {
-        "target": 51.0,
+        "target": 39.0,
         "weight": 1.2
       }
     },
@@ -57,7 +57,7 @@
         }
       ],
       "soft_preference": {
-        "target": 32.0,
+        "target": 37.0,
         "weight": 1.0
       }
     },
@@ -78,7 +78,7 @@
         }
       ],
       "soft_preference": {
-        "target": 28.0,
+        "target": 59.0,
         "weight": 1.1
       }
     }
@@ -97,11 +97,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "core_product": 51.0,
-      "customer_support": 31.0,
-      "trust_safety": 28.0
+      "core_product": 39.0,
+      "customer_support": 24.0,
+      "trust_safety": 47.0
     },
-    "social_welfare": 123.0,
+    "social_welfare": 122.5,
     "solver_method": "exact_grid_welfare_max"
   }
 }

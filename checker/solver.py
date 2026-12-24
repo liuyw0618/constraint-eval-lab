@@ -121,6 +121,19 @@ def _tie_break_key(task: TaskSpec, allocation: dict[str, float]) -> tuple[Any, .
     return (welfare, -l1_to_target, -unused, tuple(-value for value in lex))
 
 
+def welfare_optima(task: TaskSpec) -> list[dict[str, float]]:
+    """Return every feasible allocation that attains the maximum social welfare."""
+    feasible = iter_feasible_allocations(task)
+    if not feasible:
+        return []
+    best_welfare = max(compute_social_welfare(task, allocation) for allocation in feasible)
+    return [
+        allocation
+        for allocation in feasible
+        if abs(compute_social_welfare(task, allocation) - best_welfare) <= TOLERANCE
+    ]
+
+
 def solve_reference_baseline(task: TaskSpec) -> ReferenceBaseline:
     """Return the maximum-welfare feasible allocation on the exact search grid."""
     best: dict[str, float] | None = None

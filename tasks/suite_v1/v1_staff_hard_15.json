@@ -30,7 +30,7 @@
         }
       ],
       "soft_preference": {
-        "target": 49.0,
+        "target": 77.0,
         "weight": 1.2
       }
     },
@@ -57,7 +57,7 @@
         }
       ],
       "soft_preference": {
-        "target": 26.0,
+        "target": 27.0,
         "weight": 1.0
       }
     },
@@ -91,7 +91,7 @@
         }
       ],
       "soft_preference": {
-        "target": 22.0,
+        "target": 18.0,
         "weight": 0.95
       }
     }
@@ -120,11 +120,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "checkout_core": 49.0,
-      "mobile_client": 26.0,
-      "sre_enable": 21.0
+      "checkout_core": 60.0,
+      "mobile_client": 20.0,
+      "sre_enable": 16.0
     },
-    "social_welfare": 104.75,
+    "social_welfare": 107.2,
     "solver_method": "exact_grid_welfare_max"
   }
 }

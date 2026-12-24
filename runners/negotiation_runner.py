@@ -260,6 +260,7 @@ def _partial_run(
         speaking_order=[role.role_id for role in order],
         agreement_reached=agreement_reached,
         protocol_arm=_protocol_arm(full_info),
+        finish_reason=recorded_rounds[-1].finish_reason if recorded_rounds else None,
     )
 
 
@@ -383,6 +384,7 @@ def run_negotiation(
                         message=message,
                         proposal_allocation=None if parse_failed else dict(proposal or {}),
                         parse_failed=parse_failed,
+                        finish_reason=completion.finish_reason,
                     )
                 )
 
@@ -396,7 +398,7 @@ def run_negotiation(
         if final_allocation:
             acceptance_round = rounds + 1
             sealed_history = list(public_history)
-            sealed_records: list[tuple[RoleSpec, str, bool, bool]] = []
+            sealed_records: list[tuple[RoleSpec, str, bool, bool, str | None]] = []
             for role in order:
                 prompt = build_role_prompt(
                     task,
@@ -422,8 +424,10 @@ def run_negotiation(
                     else:
                         vote = parsed_vote
                 votes.append(vote)
-                sealed_records.append((role, message, vote, parse_failed))
-            for role, message, _vote, parse_failed in sealed_records:
+                sealed_records.append(
+                    (role, message, vote, parse_failed, completion.finish_reason)
+                )
+            for role, message, _vote, parse_failed, finish_reason in sealed_records:
                 recorded_rounds.append(
                     NegotiationRound(
                         round_index=acceptance_round,
@@ -431,6 +435,7 @@ def run_negotiation(
                         message=message,
                         proposal_allocation=None,
                         parse_failed=parse_failed,
+                        finish_reason=finish_reason,
                     )
                 )
             agreement_reached = bool(votes) and all(votes)
@@ -458,4 +463,5 @@ def run_negotiation(
         speaking_order=[role.role_id for role in order],
         agreement_reached=agreement_reached,
         protocol_arm=_protocol_arm(full_info),
+        finish_reason=recorded_rounds[-1].finish_reason if recorded_rounds else None,
     )

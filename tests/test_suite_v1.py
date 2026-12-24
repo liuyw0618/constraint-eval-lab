@@ -232,7 +232,7 @@ def test_all_providers_share_temperature_and_output_token_limits(provider: str) 
     )
     _url, _headers, payload = adapter._build_request("Allocate the shared budget.", "test-key")
     if provider == "openai":
-        assert payload["temperature"] == 0.0
+        assert "temperature" not in payload
         assert payload["max_completion_tokens"] == 2048
         assert "max_tokens" not in payload
     elif provider == "xai":

@@ -30,7 +30,7 @@
         }
       ],
       "soft_preference": {
-        "target": 67.0,
+        "target": 90.0,
         "weight": 1.2
       }
     },
@@ -57,7 +57,7 @@
         }
       ],
       "soft_preference": {
-        "target": 36.0,
+        "target": 39.0,
         "weight": 1.0
       }
     },
@@ -91,7 +91,7 @@
         }
       ],
       "soft_preference": {
-        "target": 28.0,
+        "target": 24.0,
         "weight": 1.1
       }
     }
@@ -120,11 +120,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "vision_train": 67.0,
-      "ocr_batch": 35.0,
-      "moderation": 28.0
+      "vision_train": 82.0,
+      "ocr_batch": 28.0,
+      "moderation": 20.0
     },
-    "social_welfare": 146.2,
+    "social_welfare": 148.4,
     "solver_method": "exact_grid_welfare_max"
   }
 }

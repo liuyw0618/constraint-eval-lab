@@ -69,7 +69,7 @@ def test_seeded_mock_exports_match_independent_statistics(tmp_path):
     args = ["--mode", "mock", "--reports-dir", str(tmp_path), "--seeds"]
     assert main([*args, "11,22,33"]) == 0
     files = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
-    assert main([*args, "11", "22", "33"]) == 0
+    assert main([*args, "11", "22", "33", "--overwrite"]) == 0
     assert files == {path.name: path.read_bytes() for path in tmp_path.iterdir()}
 
     records = [json.loads(line) for line in files["eval_results.jsonl"].splitlines()]
@@ -120,7 +120,7 @@ def test_dry_run_shares_budget_across_seeds(tmp_path):
     assert interrupted
     completed = (tmp_path / "eval_results.jsonl").read_text(encoding="utf-8").splitlines()
     assert 0 < len(completed) < count
-    assert main([*args, "--max-calls", str(count)]) == 0
+    assert main([*args, "--max-calls", str(count), "--overwrite"]) == 0
     lines = (tmp_path / "eval_results.jsonl").read_text(encoding="utf-8").splitlines()
     records = [json.loads(line) for line in lines]
     assert len(records) == len({r["run_id"] for r in records}) == count
