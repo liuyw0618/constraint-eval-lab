@@ -30,7 +30,7 @@
         }
       ],
       "soft_preference": {
-        "target": 42.0,
+        "target": 53.0,
         "weight": 1.2
       }
     },
@@ -87,7 +87,7 @@
           "type": "max_allocation",
           "value": 30.0,
           "reference_role": null,
-          "nl_clause": "Sales Enablement cannot exceed 30 kUSD unless the success surge exception applies."
+          "nl_clause": "Sales Enablement cannot exceed 30 kUSD."
         }
       ],
       "soft_preference": {
@@ -120,11 +120,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "revenue_ops": 42.0,
+      "revenue_ops": 53.0,
       "customer_success": 32.0,
-      "enablement": 24.0
+      "enablement": 23.0
     },
-    "social_welfare": 104.0,
+    "social_welfare": 116.3,
     "solver_method": "exact_grid_welfare_max"
   }
 }

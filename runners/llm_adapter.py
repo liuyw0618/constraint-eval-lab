@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import socket
 import urllib.error
 import urllib.request
@@ -31,6 +32,39 @@ INPUT_COST_ENV = "EVAL_INPUT_COST_PER_1M"
 OUTPUT_COST_ENV = "EVAL_OUTPUT_COST_PER_1M"
 
 HttpTransport = Callable[[str, dict[str, str], dict[str, Any]], dict[str, Any]]
+
+_ANTHROPIC_TEMPERATURE_UNSUPPORTED = re.compile(
+    r"claude-(?:opus|sonnet|haiku)-4[-.]?(?:[7-9]|\d{2,})",
+    flags=re.IGNORECASE,
+)
+_OPENAI_REASONING_MODEL = re.compile(r"^o[1-9]", flags=re.IGNORECASE)
+
+
+def anthropic_supports_temperature(model_name: str) -> bool:
+    """Return True only for Anthropic families that still accept temperature."""
+    name = model_name.strip().lower()
+    if not name.startswith("claude"):
+        return False
+    if _ANTHROPIC_TEMPERATURE_UNSUPPORTED.search(name):
+        return False
+    return True
+
+
+def openai_supports_temperature(model_name: str) -> bool:
+    """o-series reasoning models reject temperature; GPT chat models accept it."""
+    return _OPENAI_REASONING_MODEL.match(model_name.strip()) is None
+
+
+def should_send_temperature(provider: str, model_name: str, temperature: float | None) -> bool:
+    """Send temperature only when it is configured and the model accepts it."""
+    if temperature is None:
+        return False
+    provider = provider.lower()
+    if provider == "anthropic":
+        return anthropic_supports_temperature(model_name)
+    if provider == "openai":
+        return openai_supports_temperature(model_name)
+    return True
 
 
 class BudgetLimitExceededError(RuntimeError):
@@ -378,7 +412,7 @@ class BYOKAdapterConfig:
     max_calls: int = 5
     input_cost_per_1m: float | None = None
     output_cost_per_1m: float | None = None
-    temperature: float = 0.0
+    temperature: float | None = 0.0
     max_output_tokens: int = 2048
 
 
@@ -480,28 +514,49 @@ class BYOKLLMAdapter:
     ) -> tuple[str, dict[str, str], dict[str, Any]]:
         provider = self.config.provider.lower()
         model = self.config.model_name
-        temperature = float(self.config.temperature)
+        temperature = self.config.temperature
         max_output_tokens = int(self.config.max_output_tokens)
-        if provider in {"openai", "xai"}:
-            base = (
-                "https://api.openai.com/v1/chat/completions"
-                if provider == "openai"
-                else "https://api.x.ai/v1/chat/completions"
-            )
+        send_temperature = should_send_temperature(provider, model, temperature)
+        if provider == "openai":
+            payload: dict[str, Any] = {
+                "model": model,
+                "messages": [{"role": "user", "content": prompt}],
+                "max_completion_tokens": max_output_tokens,
+            }
+            if send_temperature:
+                payload["temperature"] = float(temperature)
             return (
-                base,
+                "https://api.openai.com/v1/chat/completions",
                 {
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
                 },
+                payload,
+            )
+        if provider == "xai":
+            payload = {
+                "model": model,
+                "messages": [{"role": "user", "content": prompt}],
+                "max_tokens": max_output_tokens,
+            }
+            if send_temperature:
+                payload["temperature"] = float(temperature)
+            return (
+                "https://api.x.ai/v1/chat/completions",
                 {
-                    "model": model,
-                    "messages": [{"role": "user", "content": prompt}],
-                    "temperature": temperature,
-                    "max_tokens": max_output_tokens,
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
                 },
+                payload,
             )
         if provider == "anthropic":
+            payload = {
+                "model": model,
+                "max_tokens": max_output_tokens,
+                "messages": [{"role": "user", "content": prompt}],
+            }
+            if send_temperature:
+                payload["temperature"] = float(temperature)
             return (
                 "https://api.anthropic.com/v1/messages",
                 {
@@ -509,14 +564,12 @@ class BYOKLLMAdapter:
                     "anthropic-version": "2023-06-01",
                     "Content-Type": "application/json",
                 },
-                {
-                    "model": model,
-                    "max_tokens": max_output_tokens,
-                    "temperature": temperature,
-                    "messages": [{"role": "user", "content": prompt}],
-                },
+                payload,
             )
         if provider == "google":
+            generation: dict[str, Any] = {"maxOutputTokens": max_output_tokens}
+            if send_temperature:
+                generation["temperature"] = float(temperature)
             return (
                 "https://generativelanguage.googleapis.com/v1beta/models/"
                 f"{model}:generateContent",
@@ -526,10 +579,7 @@ class BYOKLLMAdapter:
                 },
                 {
                     "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {
-                        "temperature": temperature,
-                        "maxOutputTokens": max_output_tokens,
-                    },
+                    "generationConfig": generation,
                 },
             )
         raise ValueError(f"Unsupported provider {provider!r}.")

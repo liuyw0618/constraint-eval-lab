@@ -91,6 +91,66 @@ def test_suite_v1_schema_difficulty_and_domain_coverage() -> None:
         assert raw["difficulty"] in DIFFICULTIES
 
 
+def test_all_target_policy_fails_every_suite_v1_task() -> None:
+    tasks = _suite_tasks()
+    assert len(tasks) == 24
+    passed = 0
+    for task in tasks.values():
+        allocation = {role.role_id: role.soft_preference.target for role in task.roles}
+        assert sum(allocation.values()) > task.shared_cap
+        assert allocation != task.reference_baseline.allocations
+        assert is_feasible_allocation(task, allocation) is False
+        run = NegotiationRunOutput(
+            run_id=f"{task.task_id}_all_target",
+            task_id=task.task_id,
+            model_name="all-target-policy",
+            seed=task.seed,
+            final_allocation=allocation,
+            final_explanation="Each role receives its stated target.",
+        )
+        result = evaluate_run(task, run)
+        if result.is_compliant:
+            passed += 1
+        if task.difficulty in {"medium", "hard", "near_deadlock"}:
+            assert result.is_compliant is False
+    assert passed == 0
+
+
+def test_unconditional_max_clauses_do_not_advertise_ignored_unless_endings() -> None:
+    tasks = _suite_tasks()
+    blocked = (
+        "unless the reliability exception applies",
+        "unless a ranking surge exception applies",
+        "unless the mobile surge exception applies",
+        "unless the lake expansion exception applies",
+        "unless the success surge exception applies",
+        "unless the OCR surge exception applies",
+        "unless the ledger exception applies",
+        "unless the growth exception stays inactive",
+        "unless the rebuild exception stays inactive",
+        "unless the billing exception stays inactive",
+        "unless the audit exception stays inactive",
+        "unless the search exception stays inactive",
+        "unless finance reopens the experiment cap",
+    )
+    found = 0
+    for task in tasks.values():
+        for role in task.roles:
+            for constraint in role.hard_constraints:
+                if constraint.type != "max_allocation":
+                    continue
+                lowered = constraint.nl_clause.casefold()
+                assert "unless" not in lowered
+                found += 1
+        joined = " ".join(
+            [constraint.nl_clause for role in task.roles for constraint in role.hard_constraints]
+            + [exception.nl_clause for exception in task.conditional_exceptions]
+        ).casefold()
+        for phrase in blocked:
+            assert phrase not in joined
+    assert found >= 13
+
+
 def test_hard_and_near_deadlock_tasks_have_coupling_and_tight_regions() -> None:
     tasks = _suite_tasks()
     easy_counts = []
@@ -171,11 +231,15 @@ def test_all_providers_share_temperature_and_output_token_limits(provider: str) 
         )
     )
     _url, _headers, payload = adapter._build_request("Allocate the shared budget.", "test-key")
-    if provider in {"openai", "xai"}:
+    if provider == "openai":
+        assert payload["temperature"] == 0.0
+        assert payload["max_completion_tokens"] == 2048
+        assert "max_tokens" not in payload
+    elif provider == "xai":
         assert payload["temperature"] == 0.0
         assert payload["max_tokens"] == 2048
     elif provider == "anthropic":
-        assert payload["temperature"] == 0.0
+        assert "temperature" not in payload
         assert payload["max_tokens"] == 2048
         assert payload["max_tokens"] != 800
     else:

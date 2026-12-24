@@ -37,7 +37,7 @@
         }
       ],
       "soft_preference": {
-        "target": 29.0,
+        "target": 33.0,
         "weight": 1.2
       }
     },
@@ -60,7 +60,7 @@
           "type": "max_allocation",
           "value": 22.0,
           "reference_role": null,
-          "nl_clause": "Ads Delivery cannot exceed 22 staff_days unless the search exception stays inactive."
+          "nl_clause": "Ads Delivery cannot exceed 22 staff_days."
         }
       ],
       "soft_preference": {
@@ -127,11 +127,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "search_core": 29.0,
+      "search_core": 30.0,
       "ads_delivery": 21.0,
       "trust_ops": 19.0
     },
-    "social_welfare": 73.85,
+    "social_welfare": 75.05,
     "solver_method": "exact_grid_welfare_max"
   }
 }

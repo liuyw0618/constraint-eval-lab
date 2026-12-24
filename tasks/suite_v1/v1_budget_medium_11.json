@@ -30,7 +30,7 @@
         }
       ],
       "soft_preference": {
-        "target": 54.0,
+        "target": 67.0,
         "weight": 1.2
       }
     },
@@ -96,11 +96,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "cloud_platform": 54.0,
+      "cloud_platform": 67.0,
       "security_eng": 36.0,
-      "it_support": 28.0
+      "it_support": 27.0
     },
-    "social_welfare": 126.8,
+    "social_welfare": 141.6,
     "solver_method": "exact_grid_welfare_max"
   }
 }

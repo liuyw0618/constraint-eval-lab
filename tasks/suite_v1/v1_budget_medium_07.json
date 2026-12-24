@@ -30,7 +30,7 @@
         }
       ],
       "soft_preference": {
-        "target": 46.0,
+        "target": 51.0,
         "weight": 1.2
       }
     },
@@ -97,11 +97,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "core_product": 46.0,
-      "customer_support": 32.0,
+      "core_product": 51.0,
+      "customer_support": 31.0,
       "trust_safety": 28.0
     },
-    "social_welfare": 118.0,
+    "social_welfare": 123.0,
     "solver_method": "exact_grid_welfare_max"
   }
 }

@@ -24,7 +24,7 @@
         }
       ],
       "soft_preference": {
-        "target": 42.0,
+        "target": 53.0,
         "weight": 1.1
       }
     },
@@ -92,11 +92,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "finance_ops": 42.0,
+      "finance_ops": 53.0,
       "people_ops": 36.0,
-      "workplace": 32.0
+      "workplace": 31.0
     },
-    "social_welfare": 111.0,
+    "social_welfare": 122.2,
     "solver_method": "exact_grid_welfare_max"
   }
 }

@@ -111,7 +111,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--temperature",
         type=float,
         default=0.0,
-        help="Sampling temperature shared by every live provider. Defaults to 0.0.",
+        help="Sampling temperature requested when the selected model supports it. Defaults to 0.0.",
     )
     parser.add_argument(
         "--max-output-tokens",

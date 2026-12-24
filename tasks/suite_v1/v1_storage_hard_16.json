@@ -30,7 +30,7 @@
         }
       ],
       "soft_preference": {
-        "target": 62.0,
+        "target": 81.0,
         "weight": 1.2
       }
     },
@@ -87,7 +87,7 @@
           "type": "max_allocation",
           "value": 44.0,
           "reference_role": null,
-          "nl_clause": "Cold Archive cannot exceed 44 TB unless the lake expansion exception applies."
+          "nl_clause": "Cold Archive cannot exceed 44 TB."
         }
       ],
       "soft_preference": {
@@ -120,11 +120,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "finance_warehouse": 62.0,
+      "finance_warehouse": 81.0,
       "product_lake": 46.0,
-      "cold_archive": 34.0
+      "cold_archive": 33.0
     },
-    "social_welfare": 151.0,
+    "social_welfare": 172.9,
     "solver_method": "exact_grid_welfare_max"
   }
 }

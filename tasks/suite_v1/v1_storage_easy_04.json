@@ -24,7 +24,7 @@
         }
       ],
       "soft_preference": {
-        "target": 80.0,
+        "target": 86.0,
         "weight": 1.1
       }
     },
@@ -92,11 +92,11 @@
   ],
   "reference_baseline": {
     "allocations": {
-      "media_archive": 80.0,
+      "media_archive": 86.0,
       "analytics_lake": 70.0,
-      "backup_vault": 45.0
+      "backup_vault": 44.0
     },
-    "social_welfare": 212.5,
+    "social_welfare": 218.2,
     "solver_method": "exact_grid_welfare_max"
   }
 }
