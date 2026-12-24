@@ -37,7 +37,7 @@
         }
       ],
       "soft_preference": {
-        "target": 33.0,
+        "target": 32.0,
         "weight": 1.2
       }
     },
@@ -64,7 +64,7 @@
         }
       ],
       "soft_preference": {
-        "target": 21.0,
+        "target": 28.0,
         "weight": 1.0
       }
     },
@@ -98,7 +98,7 @@
         }
       ],
       "soft_preference": {
-        "target": 19.0,
+        "target": 24.0,
         "weight": 0.95
       }
     }
@@ -129,9 +129,9 @@
     "allocations": {
       "search_core": 30.0,
       "ads_delivery": 21.0,
-      "trust_ops": 19.0
+      "trust_ops": 21.0
     },
-    "social_welfare": 75.05,
+    "social_welfare": 76.95,
     "solver_method": "exact_grid_welfare_max"
   }
 }

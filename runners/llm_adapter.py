@@ -33,26 +33,41 @@ OUTPUT_COST_ENV = "EVAL_OUTPUT_COST_PER_1M"
 
 HttpTransport = Callable[[str, dict[str, str], dict[str, Any]], dict[str, Any]]
 
-_ANTHROPIC_TEMPERATURE_UNSUPPORTED = re.compile(
-    r"claude-(?:opus|sonnet|haiku)-4[-.]?(?:[7-9]|\d{2,})",
+_ANTHROPIC_TEMPERATURE_ALLOWLIST = re.compile(
+    r"^claude-(?:2|3(?:[-.].*)?|(?:opus|sonnet|haiku)-4(?:[-.]?[0-6])?(?:[-.].*)?|4(?:[-.]?[0-6])?(?:[-.].*)?)$",
     flags=re.IGNORECASE,
 )
-_OPENAI_REASONING_MODEL = re.compile(r"^o[1-9]", flags=re.IGNORECASE)
+_OPENAI_TEMPERATURE_ALLOWLIST = re.compile(
+    r"^gpt-(?:3\.5|4(?:o|[-.]1|[-.]0)?|4o)(?:[-.].*)?$",
+    flags=re.IGNORECASE,
+)
+_OPENAI_REASONING_MODEL = re.compile(r"^(?:o[1-9]|gpt-5)", flags=re.IGNORECASE)
+_ANTHROPIC_REASONING_MODEL = re.compile(
+    r"^claude-(?:opus|sonnet|haiku|fable)?-?(?:4[-.]?[7-9]|[5-9])",
+    flags=re.IGNORECASE,
+)
+DEFAULT_MAX_OUTPUT_TOKENS = 2048
+REASONING_MAX_OUTPUT_TOKENS = 8192
 
 
 def anthropic_supports_temperature(model_name: str) -> bool:
-    """Return True only for Anthropic families that still accept temperature."""
+    """Return True only for Anthropic families known to accept temperature."""
     name = model_name.strip().lower()
-    if not name.startswith("claude"):
+    if name.startswith("claude-2") or name.startswith("claude-3"):
+        return True
+    match = re.search(r"claude-(?:opus-|sonnet-|haiku-)?4(?:[-.](\d+))?", name)
+    if match is None:
         return False
-    if _ANTHROPIC_TEMPERATURE_UNSUPPORTED.search(name):
-        return False
-    return True
+    minor = match.group(1)
+    return minor is None or int(minor) <= 6
 
 
 def openai_supports_temperature(model_name: str) -> bool:
-    """o-series reasoning models reject temperature; GPT chat models accept it."""
-    return _OPENAI_REASONING_MODEL.match(model_name.strip()) is None
+    """Send temperature only to GPT-4 class models known to accept it."""
+    name = model_name.strip().lower()
+    if _OPENAI_REASONING_MODEL.match(name):
+        return False
+    return _OPENAI_TEMPERATURE_ALLOWLIST.match(name) is not None
 
 
 def should_send_temperature(provider: str, model_name: str, temperature: float | None) -> bool:
@@ -65,6 +80,32 @@ def should_send_temperature(provider: str, model_name: str, temperature: float |
     if provider == "openai":
         return openai_supports_temperature(model_name)
     return True
+
+
+def is_reasoning_model(provider: str, model_name: str) -> bool:
+    """Return True for models whose default replies may spend tokens on reasoning."""
+    provider = provider.lower()
+    name = model_name.strip().lower()
+    if provider in {"google", "xai"}:
+        return True
+    if provider == "openai":
+        return _OPENAI_REASONING_MODEL.match(name) is not None
+    if provider == "anthropic":
+        return _ANTHROPIC_REASONING_MODEL.search(name) is not None
+    return False
+
+
+def resolve_max_output_tokens(
+    provider: str,
+    model_name: str,
+    configured: int | None,
+) -> int:
+    """Use an explicit cap when given; otherwise raise the default for reasoning models."""
+    if configured is not None:
+        return int(configured)
+    if is_reasoning_model(provider, model_name):
+        return REASONING_MAX_OUTPUT_TOKENS
+    return DEFAULT_MAX_OUTPUT_TOKENS
 
 
 class BudgetLimitExceededError(RuntimeError):
@@ -90,6 +131,7 @@ class CompletionResult:
     text: str
     usage: TokenUsage | None = None
     estimated_cost_usd: float | None = 0.0
+    finish_reason: str | None = None
 
 
 def default_http_transport(
@@ -413,7 +455,7 @@ class BYOKAdapterConfig:
     input_cost_per_1m: float | None = None
     output_cost_per_1m: float | None = None
     temperature: float | None = 0.0
-    max_output_tokens: int = 2048
+    max_output_tokens: int | None = None
 
 
 @dataclass
@@ -473,6 +515,7 @@ class BYOKLLMAdapter:
             return CompletionResult(
                 text="[DRY-RUN] No external API call was sent.",
                 estimated_cost_usd=0.0,
+                finish_reason="dry_run",
             )
 
         api_key = self.resolve_api_key()
@@ -497,6 +540,7 @@ class BYOKLLMAdapter:
                 text=self._extract_text(response),
                 usage=usage,
                 estimated_cost_usd=cost,
+                finish_reason=self._extract_finish_reason(response),
             )
         except ProviderTransportError:
             self.spent_cost_usd = None
@@ -515,7 +559,9 @@ class BYOKLLMAdapter:
         provider = self.config.provider.lower()
         model = self.config.model_name
         temperature = self.config.temperature
-        max_output_tokens = int(self.config.max_output_tokens)
+        max_output_tokens = resolve_max_output_tokens(
+            provider, model, self.config.max_output_tokens
+        )
         send_temperature = should_send_temperature(provider, model, temperature)
         if provider == "openai":
             payload: dict[str, Any] = {
@@ -599,7 +645,11 @@ class BYOKLLMAdapter:
                         texts.append(block["text"])
                 return "".join(texts)
             if provider == "google":
-                parts = response["candidates"][0]["content"].get("parts") or []
+                candidates = response.get("candidates") or []
+                if not candidates:
+                    return ""
+                content = candidates[0].get("content") or {}
+                parts = content.get("parts") or []
                 texts = [
                     str(part["text"])
                     for part in parts
@@ -611,6 +661,60 @@ class BYOKLLMAdapter:
                 "Provider response did not contain a readable completion payload."
             ) from exc
         raise ValueError(f"Unsupported provider {provider!r}.")
+
+    def _extract_finish_reason(self, response: dict[str, Any]) -> str | None:
+        """Read the provider stop reason so truncated replies stay distinguishable."""
+        provider = self.config.provider.lower()
+        try:
+            if provider in {"openai", "xai"}:
+                reason = response["choices"][0].get("finish_reason")
+                return None if reason is None else str(reason)
+            if provider == "anthropic":
+                reason = response.get("stop_reason")
+                return None if reason is None else str(reason)
+            if provider == "google":
+                candidates = response.get("candidates") or []
+                if not candidates:
+                    return "empty"
+                reason = candidates[0].get("finishReason") or candidates[0].get("finish_reason")
+                return None if reason is None else str(reason)
+        except (KeyError, IndexError, TypeError, AttributeError):
+            return None
+        return None
+
+    def sampling_snapshot(self) -> dict[str, Any]:
+        """Return the sampling parameters that would be sent for this adapter."""
+        _url, _headers, payload = self._build_request("sampling-snapshot", "redacted")
+        provider = self.config.provider.lower()
+        sent: dict[str, Any] = {
+            "provider": provider,
+            "model_name": self.config.model_name,
+            "temperature_requested": self.config.temperature,
+            "max_output_tokens": resolve_max_output_tokens(
+                provider, self.config.model_name, self.config.max_output_tokens
+            ),
+        }
+        if provider in {"openai", "xai", "anthropic"}:
+            if "temperature" in payload:
+                sent["temperature_sent"] = payload["temperature"]
+            if "max_completion_tokens" in payload:
+                sent["max_completion_tokens"] = payload["max_completion_tokens"]
+            if "max_tokens" in payload:
+                sent["max_tokens"] = payload["max_tokens"]
+        elif provider == "google":
+            generation = payload.get("generationConfig") or {}
+            if "temperature" in generation:
+                sent["temperature_sent"] = generation["temperature"]
+            if "maxOutputTokens" in generation:
+                sent["max_output_tokens"] = generation["maxOutputTokens"]
+        sent["parameters_sent"] = {
+            key: value
+            for key, value in (
+                payload.get("generationConfig") or payload
+            ).items()
+            if key not in {"messages", "contents", "model"}
+        }
+        return sent
 
     def run_task(self, task: TaskSpec) -> NegotiationRunOutput:
         """Execute a single-shot task under dry-run or live BYOK mode."""
@@ -630,6 +734,7 @@ class BYOKLLMAdapter:
                         speaker_role=task.roles[0].role_id,
                         message=completion.text,
                         proposal_allocation=baseline,
+                        finish_reason=completion.finish_reason,
                     )
                 ],
                 final_allocation=baseline,
@@ -637,6 +742,7 @@ class BYOKLLMAdapter:
                 api_calls=0,
                 estimated_cost_usd=0.0,
                 protocol_arm="single_prompt",
+                finish_reason=completion.finish_reason,
             )
 
         payload = extract_json_object(completion.text, task)
@@ -655,6 +761,7 @@ class BYOKLLMAdapter:
                     message=completion.text,
                     proposal_allocation=allocation,
                     parse_failed=parse_failed,
+                    finish_reason=completion.finish_reason,
                 )
             ],
             final_allocation=allocation or {},
@@ -663,4 +770,5 @@ class BYOKLLMAdapter:
             estimated_cost_usd=completion.estimated_cost_usd,
             parse_failure_count=1 if parse_failed else 0,
             protocol_arm="single_prompt",
+            finish_reason=completion.finish_reason,
         )

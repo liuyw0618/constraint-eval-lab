@@ -32,6 +32,7 @@ def test_anthropic_omits_temperature_for_current_models_and_placeholders() -> No
     assert anthropic_supports_temperature("claude-3-5-sonnet-20241022") is True
     assert anthropic_supports_temperature("claude-opus-4-7") is False
     assert anthropic_supports_temperature("claude-sonnet-4-7") is False
+    assert anthropic_supports_temperature("claude-opus-5.6") is False
     assert anthropic_supports_temperature("dry-run-placeholder") is False
     current = _payload("anthropic", "claude-opus-4-7")
     assert "temperature" not in current
@@ -48,6 +49,8 @@ def test_openai_uses_max_completion_tokens_for_gpt_and_o_series() -> None:
     assert "max_tokens" not in gpt
     assert gpt["temperature"] == 0.0
     assert openai_supports_temperature("gpt-4.1") is True
+    assert openai_supports_temperature("gpt-5") is False
+    assert openai_supports_temperature("gpt-5.2") is False
     reasoning = _payload("openai", "o3-mini")
     assert reasoning["max_completion_tokens"] == 2048
     assert "max_tokens" not in reasoning

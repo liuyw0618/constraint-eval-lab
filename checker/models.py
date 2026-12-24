@@ -69,6 +69,7 @@ class NegotiationRound(BaseModel):
     message: str
     proposal_allocation: dict[str, float] | None = None
     parse_failed: bool = False
+    finish_reason: str | None = None
 
 
 class NegotiationRunOutput(BaseModel):
@@ -85,6 +86,10 @@ class NegotiationRunOutput(BaseModel):
     speaking_order: list[str] | None = None
     agreement_reached: bool | None = None
     protocol_arm: str | None = None
+    finish_reason: str | None = None
+    task_sha256: str | None = None
+    sampling_settings: dict[str, object] | None = None
+    price_config: dict[str, object] | None = None
 
 
 class ConstraintCheckResult(BaseModel):

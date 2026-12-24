@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from checker.solver import attach_solved_baseline, count_feasible_allocations
+from checker.solver import attach_solved_baseline, count_feasible_allocations, welfare_optima
 from checker.models import TaskSpec
 
 SUITE_DIR = Path(__file__).resolve().parent / "suite_v1"
@@ -83,9 +83,49 @@ def lift_targets_above_cap(payload: dict) -> dict:
     return lifted
 
 
+# Search-certified targets for the 18 non-easy tasks. Values follow role order.
+STRENGTHENED_TARGETS: dict[str, tuple[float, float, float]] = {
+    "v1_budget_medium_07": (39.0, 37.0, 59.0),
+    "v1_budget_medium_11": (46.0, 88.0, 29.0),
+    "v1_gpu_medium_08": (65.0, 92.0, 23.0),
+    "v1_gpu_medium_12": (123.0, 46.0, 28.0),
+    "v1_staff_medium_09": (61.0, 43.0, 25.0),
+    "v1_storage_medium_10": (132.0, 50.0, 37.0),
+    "v1_budget_hard_13": (38.0, 36.0, 61.0),
+    "v1_budget_hard_17": (79.0, 34.0, 19.0),
+    "v1_gpu_hard_14": (86.0, 43.0, 19.0),
+    "v1_gpu_hard_18": (90.0, 39.0, 24.0),
+    "v1_staff_hard_15": (77.0, 27.0, 18.0),
+    "v1_storage_hard_16": (118.0, 48.0, 24.0),
+    "v1_budget_deadlock_19": (47.0, 30.0, 31.0),
+    "v1_budget_deadlock_23": (36.0, 28.0, 31.0),
+    "v1_gpu_deadlock_20": (44.0, 37.0, 26.0),
+    "v1_staff_deadlock_21": (41.0, 28.0, 19.0),
+    "v1_staff_deadlock_24": (32.0, 28.0, 24.0),
+    "v1_storage_deadlock_22": (44.0, 42.0, 39.0),
+}
+
+
+def apply_strengthened_targets(payload: dict) -> dict:
+    """Apply the review targets on medium, hard, and near-deadlock tasks."""
+    strengthened = dict(payload)
+    targets = STRENGTHENED_TARGETS.get(payload["task_id"])
+    if targets is None:
+        return lift_targets_above_cap(payload)
+    roles = [dict(role) for role in payload["roles"]]
+    if len(roles) != len(targets):
+        raise SystemExit(f"{payload['task_id']} target vector does not match its roles.")
+    for role, target in zip(roles, targets, strict=True):
+        preference = dict(role["soft_preference"])
+        preference["target"] = float(target)
+        role["soft_preference"] = preference
+    strengthened["roles"] = roles
+    return strengthened
+
+
 def suite_payloads() -> list[dict]:
     """Return the 24 unsolved civilian task payloads."""
-    return [lift_targets_above_cap(payload) for payload in _suite_payloads_unlifted()]
+    return [apply_strengthened_targets(payload) for payload in _suite_payloads_unlifted()]
 
 
 def _suite_payloads_unlifted() -> list[dict]:
@@ -742,6 +782,11 @@ def main() -> None:
         target_alloc = {role.role_id: role.soft_preference.target for role in task.roles}
         if sum(target_alloc.values()) <= task.shared_cap:
             raise SystemExit(f"{task.task_id} still lets every role receive its target.")
+        optima = welfare_optima(task)
+        if len(optima) != 1:
+            raise SystemExit(
+                f"{task.task_id} has {len(optima)} welfare optima; the reference must be unique."
+            )
         feasible = count_feasible_allocations(task)
         if feasible < 1:
             raise SystemExit(f"{task.task_id} has no feasible allocation.")
