@@ -508,6 +508,7 @@ def evaluate_run(task: TaskSpec, run: NegotiationRunOutput) -> EvaluationResult:
         parse_failure_count=parse_failure_count,
         speaking_order=None if run.speaking_order is None else list(run.speaking_order),
         agreement_reached=run.agreement_reached,
+        protocol_arm=run.protocol_arm,
         api_calls=run.api_calls,
         estimated_cost_usd=run.estimated_cost_usd,
         constraint_results=checks,
@@ -523,16 +524,21 @@ def evaluate_batch(
 ) -> tuple[list[EvaluationResult], list[BatchSummary]]:
     """Evaluate a list of runs and aggregate repeat-run stability & cost metrics."""
     results: list[EvaluationResult] = []
-    grouped_runs: dict[tuple[str, str], list[tuple[NegotiationRunOutput, EvaluationResult]]] = defaultdict(list)
+    grouped_runs: dict[
+        tuple[str, str, str | None], list[tuple[NegotiationRunOutput, EvaluationResult]]
+    ] = defaultdict(list)
 
     for run in runs:
         task = tasks_by_id[run.task_id]
         res = evaluate_run(task, run)
         results.append(res)
-        grouped_runs[(run.task_id, run.model_name)].append((run, res))
+        grouped_runs[(run.task_id, run.model_name, run.protocol_arm)].append((run, res))
 
     summaries: list[BatchSummary] = []
-    for (task_id, model_name), items in sorted(grouped_runs.items()):
+    for (task_id, model_name, protocol_arm), items in sorted(
+        grouped_runs.items(),
+        key=lambda item: (item[0][0], item[0][1], item[0][2] or ""),
+    ):
         task = tasks_by_id[task_id]
         k = len(items)
         evals = [item[1] for item in items]
@@ -623,6 +629,7 @@ def evaluate_batch(
                 total_parse_failures=parse_failure_total,
                 agreement_rate=agreement_rate,
                 agreed_compliant_rate=agreed_compliant_rate,
+                protocol_arm=protocol_arm,
             )
         )
 

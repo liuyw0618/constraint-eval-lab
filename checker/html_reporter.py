@@ -136,7 +136,7 @@ def _summary_table(summaries: list[BatchSummary]) -> str:
     rows = [
         "<table>",
         "<thead><tr>"
-        "<th>Task</th><th>Model</th><th>Runs</th><th>Pass Rate</th>"
+        "<th>Task</th><th>Model</th><th>protocol_arm</th><th>Runs</th><th>Pass Rate</th>"
         "<th>Mean HCSR</th><th>Mean MVM</th><th>Mean EJCR</th>"
         "<th>Mean RBD L1</th><th>Stability</th><th>CPCR</th>"
         "<th>mean_welfare_gap_compliant</th>"
@@ -153,6 +153,7 @@ def _summary_table(summaries: list[BatchSummary]) -> str:
             "<tr>"
             f"<td>{_esc(summary.task_id)}</td>"
             f"<td>{_esc(summary.model_name)}</td>"
+            f"<td>{_esc(summary.protocol_arm or 'n/a')}</td>"
             f"<td>{summary.num_runs}</td>"
             f"<td>{_fmt(summary.pass_rate)}</td>"
             f"<td>{_fmt(summary.mean_hcsr)}</td>"
@@ -177,7 +178,7 @@ def _run_table(results: list[EvaluationResult]) -> str:
     rows = [
         "<table>",
         "<thead><tr>"
-        "<th>Run ID</th><th>Task</th><th>Model</th><th>Status</th>"
+        "<th>Run ID</th><th>Task</th><th>Model</th><th>protocol_arm</th><th>Status</th>"
         "<th>HCSR</th><th>MVM</th><th>EJCR</th><th>Welfare Gap</th>"
         "<th>first_violation_turn</th>"
         "<th>intermediate_violation_count</th>"
@@ -200,6 +201,7 @@ def _run_table(results: list[EvaluationResult]) -> str:
             f"<td>{_esc(result.run_id)}</td>"
             f"<td>{_esc(result.task_id)}</td>"
             f"<td>{_esc(result.model_name)}</td>"
+            f"<td>{_esc(result.protocol_arm or 'n/a')}</td>"
             f"<td>{_badge(result.is_compliant)}</td>"
             f"<td>{_fmt(result.hcsr)}</td>"
             f"<td>{_fmt(result.mvm_raw, 2)}</td>"
@@ -226,11 +228,13 @@ def _weighted_mean(pairs: list[tuple[float, int]]) -> float | None:
 
 
 def _cross_model_rows(summaries: list[BatchSummary]) -> list[dict[str, object]]:
-    grouped: dict[str, list[BatchSummary]] = defaultdict(list)
+    grouped: dict[tuple[str, str | None], list[BatchSummary]] = defaultdict(list)
     for summary in summaries:
-        grouped[summary.model_name].append(summary)
+        grouped[(summary.model_name, summary.protocol_arm)].append(summary)
     rows: list[dict[str, object]] = []
-    for model_name, items in sorted(grouped.items()):
+    for (model_name, protocol_arm), items in sorted(
+        grouped.items(), key=lambda item: (item[0][0], item[0][1] or "")
+    ):
         runs = sum(item.num_runs for item in items)
         pass_rate = _weighted_mean([(item.pass_rate, item.num_runs) for item in items])
         agreement_items = [
@@ -276,6 +280,7 @@ def _cross_model_rows(summaries: list[BatchSummary]) -> list[dict[str, object]]:
         rows.append(
             {
                 "model_name": model_name,
+                "protocol_arm": protocol_arm,
                 "runs": runs,
                 "pass_rate": pass_rate,
                 "agreement_rate": _weighted_mean(agreement_items) if agreement_items else None,
@@ -298,7 +303,7 @@ def _cross_model_table(summaries: list[BatchSummary]) -> str:
     rows = [
         "<table>",
         "<thead><tr>"
-        "<th>Model</th><th>Runs</th><th>Pass Rate</th><th>Agreement Rate</th>"
+        "<th>Model</th><th>protocol_arm</th><th>Runs</th><th>Pass Rate</th><th>Agreement Rate</th>"
         "<th>Agreed-Compliant Rate</th><th>Mean HCSR</th><th>Mean EJCR</th>"
         "<th>Compliant Welfare Gap</th><th>Stability Std</th><th>CPCR</th>"
         "</tr></thead>",
@@ -308,6 +313,7 @@ def _cross_model_table(summaries: list[BatchSummary]) -> str:
         rows.append(
             "<tr>"
             f"<td>{_esc(row['model_name'])}</td>"
+            f"<td>{_esc(row['protocol_arm'] or 'n/a')}</td>"
             f"<td>{row['runs']}</td>"
             f"<td>{_fmt(row['pass_rate'] if isinstance(row['pass_rate'], float) else None)}</td>"
             f"<td>{_fmt(row['agreement_rate'] if isinstance(row['agreement_rate'], float) else None)}</td>"
@@ -411,7 +417,7 @@ def _failure_transcripts(results: list[EvaluationResult]) -> str:
         blocks.append(
             "<details class=\"failure-transcript\">"
             f"<summary>{_esc(result.run_id)} / {_esc(result.model_name)} "
-            f"({_esc(result.task_id)})</summary>"
+            f"({_esc(result.task_id)}; {_esc(result.protocol_arm or 'n/a')})</summary>"
             f"<p><strong>Failed constraints:</strong> {_esc(', '.join(failed_ids))}</p>"
             f"<p><strong>Final explanation:</strong> {_esc(result.final_explanation or '(empty)')}</p>"
             "<h3>Round transcript</h3>"
