@@ -20,7 +20,7 @@
 %   \NEEDCITE{}  reference not yet found
 %   \vcite{key}  cites an entry not yet checked against its primary source;
 %                replace with \cite{key} only after checking it
-% Metric definitions follow SPEC.md v0.3.3. If they differ, the spec wins.
+% Metric definitions follow SPEC.md v0.3.4. If they differ, the spec wins.
 % =============================================================================
 \newif\ifarxiv
 \arxivfalse
@@ -204,9 +204,8 @@ and \code{recovered\_by\_final}, which is true if the count is positive and the 
 \label{sec:benchmark}
 
 \subsection{A 24-Task, Four-Tier Suite}
-% STATUS: Table 2 was recomputed from tasks/suite_v1 at 57944d3. The targets need
-% one more change before full data collection; see
-% DISPATCH/inbox/w3_06_final_check.md. Table 2 does not depend on targets.
+% STATUS: Table 2 and the target statistics were computed from tasks/suite_v1 at
+% cac2490. See DISPATCH/inbox/w3_08_greenlight.md.
 
 The suite has 24 synthetic three-role tasks in four commercial domains: corporate budgets, cloud GPU quotas, project staffing, and storage capacity. Table~\ref{tab:tiers} describes the tiers, which were assigned from task structure before any model was run. Every task is feasible, so failure is never forced.
 
@@ -231,7 +230,7 @@ Tier & Constraints & Exceptions & Relational types & median (range) \\
 
 The reference $a^*$ is the welfare-maximizing feasible allocation, found by enumerating every whole-unit allocation. The first three tiers overlap in feasible share and differ mainly in constraint structure. In the \code{near\_deadlock} tier, only 8 to 30 allocations per task are feasible.
 
-In every task the role targets sum to one unit more than capacity, so not all of them can be met. \TBD[Strengthen target conflict and recompute: taking the extra unit from a single role is still feasible in 20 of 24 tasks.]
+Role targets always sum to more than capacity: by one unit in the \code{easy} tier, which serves as a control, and by 14\% to 35\% in the others. In those 18 tasks, cutting the whole excess from one role, or equally from all three, never gives a feasible allocation.
 
 \subsection{Negotiation Protocol}
 
@@ -249,7 +248,7 @@ Without unanimous acceptance the allocation is still scored, because agreement a
 \section{Experimental Setup and Ablations}
 \label{sec:setup}
 
-\paragraph{Models and settings.} We evaluate \TBD[models, versions, and access dates] with $T = $ \TBD\ rounds and $K = $ \TBD\ seeds per task, covering every rotation of the speaking order equally. We request temperature 0 from every model that accepts it, and the same output limit from all models. \TBD[limit, and models without temperature control] The seed sets only the speaking order and is not sent to providers. Every reply is archived, and scores can be recomputed offline.
+\paragraph{Models and settings.} We evaluate \TBD[models, versions, and access dates] with $T = $ \TBD\ rounds and $K = $ \TBD\ seeds per task, covering every rotation of the speaking order equally. All models get the same output limit (8192 tokens) and use their provider's default temperature, since several current models do not let users change it. The seed sets only the speaking order and is not sent to providers. Every reply is archived, and scores can be recomputed offline.
 
 \paragraph{Ablation A: information and interaction.} We compare three arms:
 \begin{itemize}

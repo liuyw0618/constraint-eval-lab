@@ -1,4 +1,4 @@
-# Specification — `constraint-eval-lab` (v0.3.3)
+# Specification — `constraint-eval-lab` (v0.3.4)
 
 ## 1. Scope & Design Principles
 
@@ -164,17 +164,17 @@ Every live run belongs to one of three arms, recorded as `protocol_arm`:
 
 Scores alone cannot be audited, so every live batch MUST keep its raw records in `runs.jsonl`.
 
-1. **Contents.** One JSON line per completed run, holding the full output schema of Section 3 with the unedited text of every reply. It also records `protocol_arm`, provider, model, number of rounds, sampling settings sent, token prices used, and the date they were checked.
+1. **Contents.** One JSON line per completed run, holding the full output schema of Section 3 with the unedited text of every reply. It also records `protocol_arm`, provider, model name requested, model version returned by the provider, number of rounds, sampling settings sent, token prices used, and the date they were checked.
 2. **Timing.** Each line is written as soon as its run completes, before scoring, so that a later error cannot lose it.
 3. **Interrupted runs.** Partial transcripts go in the same file with a `run_id` ending in `_interrupted`. Their cause and cost go in `interrupted_runs.json`. They are never scored. Votes already received MUST be kept.
-4. **No overwriting.** A run MUST NOT erase an existing non-empty archive.
+4. **No overwriting.** A run MUST NOT erase an existing non-empty archive unless the user explicitly asks for it (`--overwrite`).
 5. **Cut-off replies.** Record the provider's stop reason for every reply, so that a reply cut off by the token limit can be told apart from a model that ignored the format.
-6. **Task version.** Record a SHA-256 hash of each task file used. Rescoring MUST stop with an error if a task has changed, unless the user explicitly accepts the new version.
+6. **Task version.** Record a SHA-256 hash of each task file used. Rescoring MUST stop with an error if a task has changed, unless the user explicitly accepts the new version (`--accept-task-mismatch`).
 7. **Offline rescoring.** `--rescore` reads the archive, applies the checker, and writes new reports. It MUST NOT call a model or modify the archive. With the same checker and tasks, it MUST reproduce the original scores exactly.
 8. **Parser changes.** Rescoring uses the stored allocations. If a parser fix changes how replies are read, re-parse the stored text as a separate step and report which runs changed.
 9. **No secrets.** The archive MUST NOT contain API keys or request headers.
 
-**Implementation status (`57944d3`).** Rules 2, 7, 8, and 9 are met. Still missing: provider settings, prices, and price date (rule 1); votes received before an interruption (rule 3); and rules 4, 5, and 6.
+**Implementation status (`cac2490`).** All rules are met except for these gaps: the returned model version and the number of rounds are not recorded (rule 1), and votes received before an interruption are lost (rule 3).
 
 ---
 
@@ -260,6 +260,7 @@ where $n^{\text{in}}_j$ and $n^{\text{out}}_j$ are the billed input and output t
 1. **Unknown is not zero.** If token usage or either price is missing, `estimated_cost_usd` is `null`.
 2. **Offline runs.** Mock and dry-run modes make no API calls and record 0.0. Do not report this as a model's cost.
 3. **Provenance.** Reports of live runs MUST state the prices used and the date they were checked.
+4. **Automatic retries.** A request rejected with HTTP 429, 500, 502, 503, or 504 is resent up to three times. All attempts count as one call, and only the reply that succeeds contributes tokens.
 
 ---
 
@@ -280,6 +281,7 @@ Before any commit, release, or paper submission, verify all 8 items:
 
 ## 6. Version History
 
+- **v0.3.4**: Requires the returned model version in the archive, names the two override flags (3.4), and states how automatic retries are counted (4.7). Updates the implementation status. No metric formula changes.
 - **v0.3.3**: Clarifies the archive rules (3.4): interrupted runs share `runs.jsonl`, archives are never overwritten, and stop reasons are recorded. Adds the implementation status. No metric changes.
 - **v0.3.2**: Defines three protocol arms (3.3) and requires a raw run archive with offline rescoring (3.4). Aggregation groups now include the arm (4.5). No metric formula changes.
 - **v0.3.1**: Requires sealed ballots and skips the vote when the final commitment is invalid (3.2). No metric changes.

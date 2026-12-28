@@ -109,8 +109,8 @@ These metrics show *when* a proposal became infeasible, not *why*. Attributing a
 
 ## Drafting Notes (remove before submission)
 
-- **Status.** Matches `SPEC.md` v0.3.3. The LaTeX version is Section 3 of `paper13/main.tex`; edit both together. The spec does not yet state the treatment of contradictory amounts, described here as implemented.
-- **Not in the code at `57944d3`.** Reporting of $|P|$, and the archive items listed in `SPEC.md`, Section 3.4.
+- **Status.** Matches `SPEC.md` v0.3.4. The LaTeX version is Section 3 of `paper13/main.tex`; edit both together. The spec does not yet state the treatment of contradictory amounts, described here as implemented.
+- **Not in the code at `cac2490`.** Reporting of $|P|$, and the archive gaps listed in `SPEC.md`, Section 3.4.
 - **Placement.** This section merges Sections 2 and 3 of `paper13/outline.md`. Renumber the outline when the full draft is assembled.
 - **Notation.** $H_r$, $X$, $g_e$, $S$, $p_{\text{agr}}$, and $p_{\text{joint}}$ are introduced here. All other symbols follow the spec. The checker accepts $v_c(a) \le \epsilon$ as satisfied, to absorb floating-point error.
 - **Numbers.** The two examples are arithmetic on a published task definition and were checked with the evaluator. No empirical result appears in this section.
