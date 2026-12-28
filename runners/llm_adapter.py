@@ -12,6 +12,7 @@ import math
 import os
 import re
 import socket
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -134,31 +135,47 @@ class CompletionResult:
     finish_reason: str | None = None
 
 
+RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504}
+
+
 def default_http_transport(
-    url: str, headers: dict[str, str], payload: dict[str, Any]
+    url: str,
+    headers: dict[str, str],
+    payload: dict[str, Any],
+    *,
+    max_retries: int = 3,
+    base_delay_seconds: float = 2.0,
 ) -> dict[str, Any]:
-    """POST JSON with the standard library. Tests should inject a fake transport."""
+    """POST JSON with the standard library and exponential backoff on 429/5xx."""
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
         headers=headers,
         method="POST",
     )
-    try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            raw = response.read()
-        body = raw.decode("utf-8")
-    except (
-        urllib.error.URLError,
-        TimeoutError,
-        socket.timeout,
-        ConnectionError,
-        HTTPException,
-        IncompleteRead,
-        OSError,
-        UnicodeDecodeError,
-    ) as exc:
-        raise ProviderTransportError(f"Provider HTTP request failed: {exc}") from exc
+    body = ""
+    for attempt in range(max_retries + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                raw = response.read()
+            body = raw.decode("utf-8")
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code in RETRYABLE_HTTP_STATUSES and attempt < max_retries:
+                time.sleep(base_delay_seconds * (2**attempt))
+                continue
+            raise ProviderTransportError(f"Provider HTTP request failed: {exc}") from exc
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            socket.timeout,
+            ConnectionError,
+            HTTPException,
+            IncompleteRead,
+            OSError,
+            UnicodeDecodeError,
+        ) as exc:
+            raise ProviderTransportError(f"Provider HTTP request failed: {exc}") from exc
     try:
         parsed = json.loads(body)
     except json.JSONDecodeError as exc:

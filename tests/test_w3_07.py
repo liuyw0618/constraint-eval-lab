@@ -234,3 +234,46 @@ def test_archive_records_task_hash_and_rescore_rejects_mismatch(tmp_path: Path) 
         )
         == 0
     )
+
+
+def test_default_http_transport_retries_transient_503(monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+    import urllib.error
+
+    from runners import llm_adapter
+
+    attempts = {"count": 0}
+    sleeps: list[float] = []
+
+    class _FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self) -> bytes:
+            return b'{"ok": true}'
+
+    def fake_urlopen(req, timeout=60):
+        attempts["count"] += 1
+        if attempts["count"] < 3:
+            raise urllib.error.HTTPError(
+                req.full_url, 503, "Service Unavailable", hdrs=None, fp=io.BytesIO(b"")
+            )
+        return _FakeResponse()
+
+    monkeypatch.setattr(llm_adapter.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(llm_adapter.time, "sleep", lambda s: sleeps.append(s))
+
+    result = llm_adapter.default_http_transport(
+        "https://example.test/api",
+        {"Content-Type": "application/json"},
+        {"hello": "world"},
+        max_retries=3,
+        base_delay_seconds=1.5,
+    )
+    assert result == {"ok": True}
+    assert attempts["count"] == 3
+    assert sleeps == [1.5, 3.0]
+
