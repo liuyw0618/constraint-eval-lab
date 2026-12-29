@@ -24,6 +24,8 @@ from runners.llm_adapter import (
     BudgetLimitExceededError,
     MissingAPIKeyError,
     ProviderTransportError,
+    TokenUsage,
+    estimate_token_cost_usd,
     load_token_prices_per_million,
     resolve_max_output_tokens,
 )
@@ -283,6 +285,21 @@ def _byok_interrupted_stub(
     )
 
 
+def _reprice_archived_run(run: NegotiationRunOutput) -> NegotiationRunOutput:
+    """Re-estimate cost from archived tokens when both new unit prices are present."""
+    input_price, output_price = load_token_prices_per_million()
+    if input_price is None or output_price is None:
+        return run
+    if run.input_tokens is None or run.output_tokens is None:
+        return run
+    cost = estimate_token_cost_usd(
+        TokenUsage(input_tokens=run.input_tokens, output_tokens=run.output_tokens),
+        input_cost_per_1m=input_price,
+        output_cost_per_1m=output_price,
+    )
+    return run.model_copy(update={"estimated_cost_usd": cost})
+
+
 def _rescore(args: argparse.Namespace, tasks: dict, tasks_dir: Path) -> int:
     archived = _load_archived_runs(args.rescore)
     missing = sorted({run.task_id for run in archived if run.task_id not in tasks})
@@ -315,7 +332,11 @@ def _rescore(args: argparse.Namespace, tasks: dict, tasks_dir: Path) -> int:
                 "Task file hash mismatch; refusing to rescore. " + detail
             )
         print("Warning: task file hash mismatch accepted by --accept-task-mismatch. " + detail)
-    scored = [run for run in archived if not str(run.run_id).endswith("_interrupted")]
+    scored = [
+        _reprice_archived_run(run)
+        for run in archived
+        if not str(run.run_id).endswith("_interrupted")
+    ]
     results, summaries = evaluate_batch(tasks, scored)
     reports_dir: Path = args.reports_dir
     exported = _export_reports(results, summaries, reports_dir)

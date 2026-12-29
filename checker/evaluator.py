@@ -84,9 +84,12 @@ def _claim_tokens(
         return
     alternatives = "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True))
     unit = re.escape(task.resource_unit)
+    unit_suffixes = f"{unit}|kUSD|USD|%"
+    if task.resource_unit.lower() in {"kusd", "usd"}:
+        unit_suffixes += "|k"
     pattern = re.compile(
         rf"(?<!\w)(?P<role>{alternatives})(?!\w)|"
-        rf"{_AMOUNT}(?:[ \t]*(?P<unit>{unit}|kUSD|USD|k|%))?(?!\w)",
+        rf"{_AMOUNT}(?:[ \t]*(?P<unit>{unit_suffixes}))?(?!\w)",
         re.IGNORECASE | re.ASCII,
     )
     for token in pattern.finditer(explanation):
