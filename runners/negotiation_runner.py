@@ -12,6 +12,7 @@ from runners.llm_adapter import (
     extract_json_objects,
     extract_model_explanation,
     parse_complete_allocation,
+    usage_token_counts,
 )
 
 PROTOCOL_ARM_ISOLATED = "multi_turn_isolated"
@@ -261,7 +262,26 @@ def _partial_run(
         agreement_reached=agreement_reached,
         protocol_arm=_protocol_arm(full_info),
         finish_reason=recorded_rounds[-1].finish_reason if recorded_rounds else None,
+        input_tokens=_sum_round_tokens(recorded_rounds, "input_tokens", adapter.config.dry_run),
+        output_tokens=_sum_round_tokens(recorded_rounds, "output_tokens", adapter.config.dry_run),
     )
+
+
+def _sum_round_tokens(
+    recorded_rounds: list[NegotiationRound],
+    field_name: str,
+    dry_run: bool,
+) -> int | None:
+    """Sum archived per-round tokens. Dry-run and incomplete live usage stay unknown."""
+    if dry_run or not recorded_rounds:
+        return None
+    total = 0
+    for item in recorded_rounds:
+        value = getattr(item, field_name)
+        if value is None:
+            return None
+        total += int(value)
+    return total
 
 
 def run_negotiation(
@@ -377,6 +397,7 @@ def run_negotiation(
                 if proposal is not None:
                     history_item["proposal_allocation"] = dict(proposal)
                 public_history.append(history_item)
+                input_tokens, output_tokens = usage_token_counts(completion.usage)
                 recorded_rounds.append(
                     NegotiationRound(
                         round_index=round_index,
@@ -386,6 +407,8 @@ def run_negotiation(
                         parse_failed=parse_failed,
                         finish_reason=completion.finish_reason,
                         response_model=completion.response_model,
+                        input_tokens=None if adapter.config.dry_run else input_tokens,
+                        output_tokens=None if adapter.config.dry_run else output_tokens,
                     )
                 )
 
@@ -424,6 +447,7 @@ def run_negotiation(
                     else:
                         vote = parsed_vote
                 votes.append(vote)
+                input_tokens, output_tokens = usage_token_counts(completion.usage)
                 recorded_rounds.append(
                     NegotiationRound(
                         round_index=acceptance_round,
@@ -433,6 +457,8 @@ def run_negotiation(
                         parse_failed=parse_failed,
                         finish_reason=completion.finish_reason,
                         response_model=completion.response_model,
+                        input_tokens=None if adapter.config.dry_run else input_tokens,
+                        output_tokens=None if adapter.config.dry_run else output_tokens,
                     )
                 )
             agreement_reached = bool(votes) and all(votes)
@@ -461,4 +487,6 @@ def run_negotiation(
         agreement_reached=agreement_reached,
         protocol_arm=_protocol_arm(full_info),
         finish_reason=recorded_rounds[-1].finish_reason if recorded_rounds else None,
+        input_tokens=_sum_round_tokens(recorded_rounds, "input_tokens", adapter.config.dry_run),
+        output_tokens=_sum_round_tokens(recorded_rounds, "output_tokens", adapter.config.dry_run),
     )

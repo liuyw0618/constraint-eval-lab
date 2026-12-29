@@ -318,6 +318,13 @@ def extract_token_usage(provider: str, response: dict[str, Any]) -> TokenUsage |
     return None
 
 
+def usage_token_counts(usage: TokenUsage | None) -> tuple[int | None, int | None]:
+    """Return archived token counts. Missing usage stays unknown, not zero."""
+    if usage is None:
+        return None, None
+    return usage.input_tokens, usage.output_tokens
+
+
 def extract_response_model(provider: str, response: dict[str, Any]) -> str | None:
     """Read the model version that actually answered this provider reply."""
     provider = provider.lower()
@@ -809,6 +816,7 @@ class BYOKLLMAdapter:
         prompt = build_single_shot_prompt(task)
         completion = self.complete_with_usage(prompt)
 
+        input_tokens, output_tokens = usage_token_counts(completion.usage)
         if self.config.dry_run:
             baseline = dict(task.reference_baseline.allocations)
             return NegotiationRunOutput(
@@ -852,6 +860,8 @@ class BYOKLLMAdapter:
                     parse_failed=parse_failed,
                     finish_reason=completion.finish_reason,
                     response_model=completion.response_model,
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
                 )
             ],
             final_allocation=allocation or {},
@@ -861,4 +871,6 @@ class BYOKLLMAdapter:
             parse_failure_count=1 if parse_failed else 0,
             protocol_arm="single_prompt",
             finish_reason=completion.finish_reason,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
         )

@@ -71,6 +71,8 @@ class NegotiationRound(BaseModel):
     parse_failed: bool = False
     finish_reason: str | None = None
     response_model: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 class NegotiationRunOutput(BaseModel):
@@ -91,6 +93,8 @@ class NegotiationRunOutput(BaseModel):
     task_sha256: str | None = None
     sampling_settings: dict[str, object] | None = None
     price_config: dict[str, object] | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 class ConstraintCheckResult(BaseModel):
