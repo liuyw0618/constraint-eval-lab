@@ -743,7 +743,11 @@ class BYOKLLMAdapter:
                 blocks = response.get("content") or []
                 texts: list[str] = []
                 for block in blocks:
-                    if isinstance(block, dict) and isinstance(block.get("text"), str):
+                    if (
+                        isinstance(block, dict)
+                        and block.get("type") != "thinking"
+                        and isinstance(block.get("text"), str)
+                    ):
                         texts.append(block["text"])
                 return "".join(texts)
             if provider == "google":
@@ -755,7 +759,9 @@ class BYOKLLMAdapter:
                 texts = [
                     str(part["text"])
                     for part in parts
-                    if isinstance(part, dict) and isinstance(part.get("text"), str)
+                    if isinstance(part, dict)
+                    and not part.get("thought", False)
+                    and isinstance(part.get("text"), str)
                 ]
                 return "".join(texts)
         except (KeyError, IndexError, TypeError, AttributeError) as exc:

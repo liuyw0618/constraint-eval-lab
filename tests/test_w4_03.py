@@ -334,3 +334,40 @@ def test_bare_k_suffix_is_accepted_only_for_currency_units() -> None:
     assert extract_explanation_claims(gpu, "Search Ranking gets 46 GPU_hours.") == {
         "search_ranking": 46
     }
+
+
+def test_google_and_anthropic_thinking_parts_are_excluded_from_public_text() -> None:
+    google_adapter = BYOKLLMAdapter(
+        BYOKAdapterConfig(provider="google", model_name="gemma-4-31b-it", dry_run=False)
+    )
+    google_text = google_adapter._extract_text(
+        {
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [
+                            {"text": "Private Constraints: min 34", "thought": True},
+                            {"text": '{"allocation": {"a": 1}}'},
+                        ]
+                    }
+                }
+            ]
+        }
+    )
+    assert "Private Constraints" not in google_text
+    assert google_text == '{"allocation": {"a": 1}}'
+
+    anthropic_adapter = BYOKLLMAdapter(
+        BYOKAdapterConfig(provider="anthropic", model_name="claude-haiku-5-5", dry_run=False)
+    )
+    anthropic_text = anthropic_adapter._extract_text(
+        {
+            "content": [
+                {"type": "thinking", "text": "Internal scratchpad"},
+                {"type": "text", "text": "Public reply"},
+            ]
+        }
+    )
+    assert "Internal scratchpad" not in anthropic_text
+    assert anthropic_text == "Public reply"
+
