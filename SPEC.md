@@ -1,4 +1,4 @@
-# Specification — `constraint-eval-lab` (v0.3.4)
+# Specification — `constraint-eval-lab` (v0.3.5)
 
 ## 1. Scope & Design Principles
 
@@ -114,6 +114,9 @@ Fields added or clarified since v0.1:
 | :--- | :--- | :--- |
 | `rounds[].proposal_allocation` | `object<string, number> \| null` | Complete joint allocation parsed from this turn, or `null` if the turn has none. |
 | `rounds[].parse_failed` | `boolean` | `true` if the turn was required to contain an allocation or an acceptance vote and none could be parsed under Section 3.1 or 3.2. |
+| `rounds[].response_model` | `string \| null` | Model version the provider says produced this reply. |
+| `rounds[].input_tokens`, `rounds[].output_tokens` | `integer \| null` | Token counts the provider reported for this reply, or `null` if it reported none. Output tokens include reasoning tokens. |
+| `input_tokens`, `output_tokens` | `integer \| null` | Sums over `rounds`, or `null` if any reply has no count. |
 | `parse_failure_count` | `integer` | Number of turns with `parse_failed = true`. |
 | `speaking_order` | `array<string> \| null` | Role IDs in the order used for this run (Section 3.2), or `null` if roles did not take turns. |
 | `agreement_reached` | `boolean \| null` | Whether every role accepted the final proposal (Section 3.2), or `null` if the run had no acceptance step. |
@@ -140,7 +143,7 @@ A multi-agent run has a fixed number of proposal rounds followed by one acceptan
 2. **Proposal turns.** In each round, every role speaks once and proposes a complete joint allocation. The last proposal turn is the final commitment, and its speaker also writes `final_explanation`.
 3. **Visibility.** Each role sees all earlier public messages and proposals, and is told that its entire reply will be public. Votes follow rule 5. A prompt MUST NOT contain another role's private constraints, target, or prompt. An exception is shown only to its trigger role and its effect role. A role may reveal its own constraints in a public message, so isolation is tested on the prompts the harness builds, not on what agents say.
 4. **Acceptance.** After the last proposal turn, each role votes once on the final commitment. If the commitment is syntactically invalid, no vote is held and `agreement_reached = false`. A vote is a JSON object with a boolean `accept`. A reply without one counts as not accepted and as a parse failure.
-5. **Sealed ballots.** Every voter receives the same public history, which ends with the final commitment. No prompt may reveal another role's vote, its stated reason, or whether it has voted. Votes are added to the run record only after all roles have voted.
+5. **Sealed ballots.** Every voter receives the same public history, which ends with the final commitment. No prompt may reveal another role's vote, its stated reason, or whether it has voted. Votes are saved to the run record as they arrive, but never added to the public history.
 6. **Agreement.** `agreement_reached = true` if and only if the final commitment is syntactically valid and every role accepts it.
 7. **No agreement.** A valid final commitment is still recorded and scored. Agreement never affects `is_compliant`, because roles can agree on an infeasible allocation or reject a feasible one.
 8. **Call budget.** With $T$ proposal rounds, a run needs at most $(T + 1)\,|R|$ model calls. The estimate shown before a batch starts MUST include the acceptance calls.
@@ -164,17 +167,17 @@ Every live run belongs to one of three arms, recorded as `protocol_arm`:
 
 Scores alone cannot be audited, so every live batch MUST keep its raw records in `runs.jsonl`.
 
-1. **Contents.** One JSON line per completed run, holding the full output schema of Section 3 with the unedited text of every reply. It also records `protocol_arm`, provider, model name requested, model version returned by the provider, number of rounds, sampling settings sent, token prices used, and the date they were checked.
+1. **Contents.** One JSON line per completed run, holding the full output schema of Section 3 with the unedited text of every reply. It also records `protocol_arm`, provider, model name requested, number of rounds, sampling settings sent, request timeout, token prices used, and the date they were checked. Each reply records the model version returned by the provider and its token counts.
 2. **Timing.** Each line is written as soon as its run completes, before scoring, so that a later error cannot lose it.
-3. **Interrupted runs.** Partial transcripts go in the same file with a `run_id` ending in `_interrupted`. Their cause and cost go in `interrupted_runs.json`. They are never scored. Votes already received MUST be kept.
+3. **Interrupted runs.** Partial transcripts go in the same file with a `run_id` ending in `_interrupted`. Their cause and cost go in `interrupted_runs.json`. They are never scored. Votes already received MUST be kept. Token totals cover only the replies received.
 4. **No overwriting.** A run MUST NOT erase an existing non-empty archive unless the user explicitly asks for it (`--overwrite`).
 5. **Cut-off replies.** Record the provider's stop reason for every reply, so that a reply cut off by the token limit can be told apart from a model that ignored the format.
 6. **Task version.** Record a SHA-256 hash of each task file used. Rescoring MUST stop with an error if a task has changed, unless the user explicitly accepts the new version (`--accept-task-mismatch`).
-7. **Offline rescoring.** `--rescore` reads the archive, applies the checker, and writes new reports. It MUST NOT call a model or modify the archive. With the same checker and tasks, it MUST reproduce the original scores exactly.
+7. **Offline rescoring.** `--rescore` reads the archive, applies the checker, and writes new reports. It MUST NOT call a model or modify the archive. With the same checker and tasks, it MUST reproduce the original scores exactly. Costs change only if new prices are supplied (Section 4.7).
 8. **Parser changes.** Rescoring uses the stored allocations. If a parser fix changes how replies are read, re-parse the stored text as a separate step and report which runs changed.
 9. **No secrets.** The archive MUST NOT contain API keys or request headers.
 
-**Implementation status (`cac2490`).** All rules are met except for these gaps: the returned model version and the number of rounds are not recorded (rule 1), and votes received before an interruption are lost (rule 3).
+**Implementation status (`c077da2`).** All rules are met, except that the number of rounds is not a separate field (rule 1). It can be derived from `rounds`. Section 4.7 lists one gap in cost recalculation.
 
 ---
 
@@ -260,7 +263,11 @@ where $n^{\text{in}}_j$ and $n^{\text{out}}_j$ are the billed input and output t
 1. **Unknown is not zero.** If token usage or either price is missing, `estimated_cost_usd` is `null`.
 2. **Offline runs.** Mock and dry-run modes make no API calls and record 0.0. Do not report this as a model's cost.
 3. **Provenance.** Reports of live runs MUST state the prices used and the date they were checked.
-4. **Automatic retries.** A request rejected with HTTP 429, 500, 502, 503, or 504 is resent up to three times. All attempts count as one call, and only the reply that succeeds contributes tokens.
+4. **Automatic retries.** A request is resent up to three times after HTTP 429, 500, 502, 503, 504, or 529, a timeout, or a dropped connection. All attempts count as one call, and only the reply that succeeds contributes tokens. If every attempt fails, the run is interrupted.
+5. **Possible hidden charges.** A provider may bill an attempt that timed out or lost its connection without reporting its tokens. If a run had such an attempt, `estimated_cost_usd` is `null`, even if a retry succeeded. The archived token counts are then a minimum. Retries after an HTTP error status do not make the cost unknown.
+6. **Recalculating cost.** If both prices are supplied, `--rescore` recalculates each run's cost from its archived token totals and leaves the archive unchanged. Without both prices or complete token totals, the archived cost is kept. A cost that is unknown under rule 5 MUST stay `null`, or be reported separately as a minimum.
+
+**Implementation status (`c077da2`).** Two gaps remain. When prices are supplied, `--rescore` replaces the `null` cost of a rule 5 run with its minimum cost and gives no warning; `paper13/reproduce.md` has a workaround. A Gemini reply with reasoning tokens but no `candidatesTokenCount` is archived with `null` token counts.
 
 ---
 
@@ -281,6 +288,7 @@ Before any commit, release, or paper submission, verify all 8 items:
 
 ## 6. Version History
 
+- **v0.3.5**: Adds `response_model` and token counts to the output schema (3) and archive rules (3.4). States which failures are retried, when a cost is unknown, and how costs are recalculated (4.7). Clarifies that votes are saved as they arrive but stay sealed (3.2). No metric formula changes.
 - **v0.3.4**: Requires the returned model version in the archive, names the two override flags (3.4), and states how automatic retries are counted (4.7). Updates the implementation status. No metric formula changes.
 - **v0.3.3**: Clarifies the archive rules (3.4): interrupted runs share `runs.jsonl`, archives are never overwritten, and stop reasons are recorded. Adds the implementation status. No metric changes.
 - **v0.3.2**: Defines three protocol arms (3.3) and requires a raw run archive with offline rescoring (3.4). Aggregation groups now include the arm (4.5). No metric formula changes.
