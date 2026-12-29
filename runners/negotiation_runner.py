@@ -385,6 +385,7 @@ def run_negotiation(
                         proposal_allocation=None if parse_failed else dict(proposal or {}),
                         parse_failed=parse_failed,
                         finish_reason=completion.finish_reason,
+                        response_model=completion.response_model,
                     )
                 )
 
@@ -398,7 +399,6 @@ def run_negotiation(
         if final_allocation:
             acceptance_round = rounds + 1
             sealed_history = list(public_history)
-            sealed_records: list[tuple[RoleSpec, str, bool, bool, str | None]] = []
             for role in order:
                 prompt = build_role_prompt(
                     task,
@@ -424,10 +424,6 @@ def run_negotiation(
                     else:
                         vote = parsed_vote
                 votes.append(vote)
-                sealed_records.append(
-                    (role, message, vote, parse_failed, completion.finish_reason)
-                )
-            for role, message, _vote, parse_failed, finish_reason in sealed_records:
                 recorded_rounds.append(
                     NegotiationRound(
                         round_index=acceptance_round,
@@ -435,7 +431,8 @@ def run_negotiation(
                         message=message,
                         proposal_allocation=None,
                         parse_failed=parse_failed,
-                        finish_reason=finish_reason,
+                        finish_reason=completion.finish_reason,
+                        response_model=completion.response_model,
                     )
                 )
             agreement_reached = bool(votes) and all(votes)

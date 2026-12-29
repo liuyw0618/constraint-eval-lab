@@ -235,14 +235,18 @@ def test_default_http_transport_wraps_timeout_disconnect_and_non_json(monkeypatc
 
     monkeypatch.setattr("urllib.request.urlopen", timeout_open)
     with pytest.raises(ProviderTransportError, match="timed out"):
-        default_http_transport("https://example.invalid", {}, {"ok": True})
+        default_http_transport(
+            "https://example.invalid", {}, {"ok": True}, max_retries=0
+        )
 
     def dropped_open(*_args, **_kwargs):
         raise urllib.error.URLError(ConnectionResetError("connection dropped"))
 
     monkeypatch.setattr("urllib.request.urlopen", dropped_open)
     with pytest.raises(ProviderTransportError, match="connection dropped"):
-        default_http_transport("https://example.invalid", {}, {"ok": True})
+        default_http_transport(
+            "https://example.invalid", {}, {"ok": True}, max_retries=0
+        )
     monkeypatch.undo()
 
     class _Handler(BaseHTTPRequestHandler):

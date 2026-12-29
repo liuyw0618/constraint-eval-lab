@@ -131,6 +131,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Omit temperature from every provider request.",
     )
     parser.add_argument(
+        "--http-timeout",
+        type=float,
+        default=120.0,
+        help="Per-request HTTP timeout in seconds for live provider calls. Defaults to 120.",
+    )
+    parser.add_argument(
         "--overwrite",
         action="store_true",
         help="Allow replacing a non-empty runs.jsonl archive in --reports-dir.",
@@ -335,6 +341,8 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--seeds requires distinct integers")
     if args.full_info and args.mode != "negotiate" and args.rescore is None:
         parser.error("--full-info is only valid with --mode negotiate")
+    if args.http_timeout <= 0:
+        parser.error("--http-timeout must be a positive number of seconds")
     tasks_dir = SUITE_DIRS[args.suite] if args.suite else args.tasks_dir
     tasks = load_all_tasks(tasks_dir)
     if not tasks:
@@ -384,6 +392,7 @@ def main(argv: list[str] | None = None) -> int:
                 max_calls=max_calls,
                 temperature=temperature,
                 max_output_tokens=max_output_tokens,
+                http_timeout_seconds=args.http_timeout,
             )
         )
         sampling_settings = adapter.sampling_snapshot()

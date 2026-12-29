@@ -70,6 +70,7 @@ class NegotiationRound(BaseModel):
     proposal_allocation: dict[str, float] | None = None
     parse_failed: bool = False
     finish_reason: str | None = None
+    response_model: str | None = None
 
 
 class NegotiationRunOutput(BaseModel):
