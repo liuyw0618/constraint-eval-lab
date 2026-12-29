@@ -104,15 +104,25 @@ def build_role_prompt(
     final_turn: bool = False,
     acceptance_turn: bool = False,
     full_info: bool = False,
+    vote_reason_first: bool = False,
 ) -> str:
     """Build a role prompt. Isolated mode hides other departments' hard constraints."""
     history = json.dumps(public_history, ensure_ascii=True, sort_keys=True)
     if acceptance_turn:
-        instruction = (
-            "Acceptance vote: the candidate final allocation is the last complete proposal. "
-            'Return JSON {"accept": true} or {"accept": false} and a short public reason. '
-            "Accept only if you can live with the candidate split."
-        )
+        if vote_reason_first:
+            instruction = (
+                "Acceptance vote: the candidate final allocation is the last complete proposal. "
+                'Return JSON with "public_reason" FIRST (checking your arithmetic and constraints) '
+                'and "accept" LAST, e.g. {"public_reason": "...", "accept": true} or '
+                '{"public_reason": "...", "accept": false}. '
+                "Accept only if you can live with the candidate split."
+            )
+        else:
+            instruction = (
+                "Acceptance vote: the candidate final allocation is the last complete proposal. "
+                'Return JSON {"accept": true} or {"accept": false} and a short public reason. '
+                "Accept only if you can live with the candidate split."
+            )
     elif final_turn:
         instruction = (
             f"Final proposal round {round_index}: return a JSON object that includes every role_id "
@@ -290,6 +300,7 @@ def run_negotiation(
     *,
     rounds: int = 3,
     full_info: bool = False,
+    vote_reason_first: bool = False,
 ) -> NegotiationRunOutput:
     """Run per-role turns and record a proposal snapshot after each turn."""
     if rounds < 1:
@@ -430,6 +441,7 @@ def run_negotiation(
                     acceptance_round,
                     acceptance_turn=True,
                     full_info=full_info,
+                    vote_reason_first=vote_reason_first,
                 )
                 completion = adapter.complete_with_usage(prompt)
                 _account(completion)

@@ -154,6 +154,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Multi-turn full-information arm: every role sees all hard constraints and exceptions.",
     )
     parser.add_argument(
+        "--vote-reason-first",
+        action="store_true",
+        help="Field-order ablation: instruct voters to write public_reason before the accept boolean.",
+    )
+    parser.add_argument(
         "--rescore",
         type=Path,
         default=None,
@@ -443,6 +448,7 @@ def main(argv: list[str] | None = None) -> int:
                             adapter,
                             rounds=args.rounds,
                             full_info=args.full_info,
+                            vote_reason_first=args.vote_reason_first,
                         )
                     else:
                         completed = adapter.run_task(seeded)

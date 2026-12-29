@@ -371,3 +371,21 @@ def test_google_and_anthropic_thinking_parts_are_excluded_from_public_text() -> 
     assert "Internal scratchpad" not in anthropic_text
     assert anthropic_text == "Public reply"
 
+
+def test_vote_reason_first_prompt_orders_reason_before_accept() -> None:
+    from runners.negotiation_runner import build_role_prompt
+
+    task = _budget()
+    role = task.roles[0]
+    prompt = build_role_prompt(
+        task,
+        role,
+        [],
+        4,
+        acceptance_turn=True,
+        vote_reason_first=True,
+    )
+    assert '"public_reason" FIRST' in prompt
+    assert '"accept" LAST' in prompt
+
+
