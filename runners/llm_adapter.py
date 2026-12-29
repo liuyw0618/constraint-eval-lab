@@ -12,6 +12,7 @@ import math
 import os
 import re
 import socket
+import ssl
 import time
 import urllib.error
 import urllib.request
@@ -154,7 +155,14 @@ def reset_timeout_or_disconnect_retried() -> None:
 
 def _is_timeout_or_disconnect(exc: BaseException) -> bool:
     """Return True for timeouts and dropped connections that may still be billed."""
-    if isinstance(exc, (TimeoutError, socket.timeout, ConnectionError, IncompleteRead)):
+    if isinstance(
+        exc,
+        (TimeoutError, socket.timeout, ConnectionError, IncompleteRead, ssl.SSLEOFError),
+    ):
+        return True
+    if isinstance(exc, ssl.SSLError) and (
+        "eof" in str(exc).lower() or "timed out" in str(exc).lower()
+    ):
         return True
     if isinstance(exc, urllib.error.URLError):
         reason = exc.reason
