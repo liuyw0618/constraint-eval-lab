@@ -24,6 +24,8 @@ def budget() -> TaskSpec:
         ("Platform is assigned 0.", 0),
         ("Platform gets -2.5 kUSD.", -2.5),
         ("Platform: $45.5 kUSD.", 45.5),
+        ("Platform gets 46k.", 46),
+        ("46k for Platform Engineering.", 46),
     ],
 )
 def test_budget_amounts(budget, text, expected):

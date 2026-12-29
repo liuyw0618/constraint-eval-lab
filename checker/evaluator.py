@@ -86,7 +86,7 @@ def _claim_tokens(
     unit = re.escape(task.resource_unit)
     pattern = re.compile(
         rf"(?<!\w)(?P<role>{alternatives})(?!\w)|"
-        rf"{_AMOUNT}(?:[ \t]*(?P<unit>{unit}|kUSD|USD|%))?(?!\w)",
+        rf"{_AMOUNT}(?:[ \t]*(?P<unit>{unit}|kUSD|USD|k|%))?(?!\w)",
         re.IGNORECASE | re.ASCII,
     )
     for token in pattern.finditer(explanation):
@@ -101,7 +101,7 @@ def _claim_tokens(
         elif task.resource_unit.lower() == "kusd":
             if suffix == "usd" or (not suffix and token["currency"] == "$"):
                 value /= 1000
-        elif task.resource_unit.lower() == "usd" and suffix == "kusd":
+        elif task.resource_unit.lower() == "usd" and suffix in {"kusd", "k"}:
             value *= 1000
         if math.isfinite(value):
             yield token, value
