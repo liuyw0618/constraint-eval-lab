@@ -47,13 +47,13 @@ Single civilian Python codebase driving four parallel tracks:
 | W3-08 | Track 1/5 | Final go/no-go verification of `W3-07` + 429/5xx retry + `SPEC.md` v0.3.4 + clean 8-page LNCS `paper13/main.tex` | `Claude` | Merged via PR #9; **GREEN LIGHT for 12-call pilot on all 4 providers** (`--no-temperature --max-output-tokens 8192`); 1st live smoke test passed (`google/gemini-flash-lite-latest`, `$0.0033`) |
 | W4-02 | Track 1 | Pre-full-collection resilience polish from `DISPATCH/inbox/w3_08_greenlight.md` (120s `--http-timeout`, HTTP 529/timeout/connection retries with unknown-cost integrity, per-round `response_model`, vote archival on interruption) | `Grok` | Merged via `feat/grok-w4-02-live-resilience` (`34d127c`); `171 passed` |
 | W4-03 | Track 1 | Per-reply and run-level `input_tokens`/`output_tokens` archival (`--rescore` cost recomputation) + restrict bare `k` suffix to `kUSD`/`USD` tasks | `Grok` | Merged via `feat/grok-w4-03-token-archive` (`1633fdf`); `180 passed` |
+| W4-04 | Track 5 | Sync `SPEC.md` (v0.3.5) and `paper13/reproduce.md` to document `W4-02` + `W4-03` & full Google run go-ahead | `Claude` | Merged via PR #10; **FULL GOOGLE 24-TASK RUN IS GO** |
 
 ## Doing
 
 | ID | Track | Task | Owner | Definition of Done (DoD) |
 | :--- | :--- | :--- | :--- | :--- |
-| W4-01 | Track 1/4/5 | Run 12-call live pilot on `gemini-3.5-flash-lite` (`v1_budget_hard_13`) + 2nd provider pilot, then begin full 24-task multi-seed collection & draft Track 4 first real teardown post | `Human` / `AG` | Verified cross-model real HTML reports & transcripts in `local_zh/` |
-| W4-04 | Track 5 | Sync `SPEC.md` and `paper13/reproduce.md` in one PR to document `W4-02` + `W4-03` (120s `--http-timeout`, 529/timeout retry, `response_model`, token archival) | `Claude` | Single clean PR passes compliance; docs match `main` 100% |
+| W4-01 | Track 1/4/5 | Complete `gemini-3.5-flash-lite` 12-call pilot (`v1_budget_hard_13`), then run Google full 24-task Seed 0 (288 calls) -> Seeds 1 & 2, plus 2nd provider pilot | `Human` / `AG` | Real multi-seed Google dataset archived in `local_zh/` & ready for Paper 13 tables + Track 4 teardown post |
 
 ## Todo (Wave 2 Queue — Quota-Balanced: Grok + Claude Primary)
 
