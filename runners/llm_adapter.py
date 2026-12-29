@@ -49,6 +49,7 @@ _ANTHROPIC_REASONING_MODEL = re.compile(
 )
 DEFAULT_MAX_OUTPUT_TOKENS = 2048
 REASONING_MAX_OUTPUT_TOKENS = 8192
+DEFAULT_HTTP_TIMEOUT_SECONDS = 120.0
 
 
 def anthropic_supports_temperature(model_name: str) -> bool:
@@ -133,9 +134,35 @@ class CompletionResult:
     usage: TokenUsage | None = None
     estimated_cost_usd: float | None = 0.0
     finish_reason: str | None = None
+    response_model: str | None = None
 
 
-RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504}
+RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504, 529}
+_timeout_or_disconnect_retried = False
+
+
+def timeout_or_disconnect_retried() -> bool:
+    """Return True when the last default transport call retried a timeout or disconnect."""
+    return _timeout_or_disconnect_retried
+
+
+def reset_timeout_or_disconnect_retried() -> None:
+    """Clear the timeout/disconnect retry flag before a new provider call."""
+    global _timeout_or_disconnect_retried
+    _timeout_or_disconnect_retried = False
+
+
+def _is_timeout_or_disconnect(exc: BaseException) -> bool:
+    """Return True for timeouts and dropped connections that may still be billed."""
+    if isinstance(exc, (TimeoutError, socket.timeout, ConnectionError, IncompleteRead)):
+        return True
+    if isinstance(exc, urllib.error.URLError):
+        reason = exc.reason
+        if isinstance(reason, BaseException):
+            return _is_timeout_or_disconnect(reason)
+        if isinstance(reason, str) and "timed out" in reason.lower():
+            return True
+    return False
 
 
 def default_http_transport(
@@ -145,8 +172,11 @@ def default_http_transport(
     *,
     max_retries: int = 3,
     base_delay_seconds: float = 2.0,
+    timeout_seconds: float = DEFAULT_HTTP_TIMEOUT_SECONDS,
 ) -> dict[str, Any]:
-    """POST JSON with the standard library and exponential backoff on 429/5xx."""
+    """POST JSON with exponential backoff on 429/5xx, 529, timeouts, and disconnects."""
+    global _timeout_or_disconnect_retried
+    _timeout_or_disconnect_retried = False
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
@@ -154,9 +184,10 @@ def default_http_transport(
         method="POST",
     )
     body = ""
+    timeout = float(timeout_seconds)
     for attempt in range(max_retries + 1):
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 raw = response.read()
             body = raw.decode("utf-8")
             break
@@ -165,13 +196,25 @@ def default_http_transport(
                 time.sleep(base_delay_seconds * (2**attempt))
                 continue
             raise ProviderTransportError(f"Provider HTTP request failed: {exc}") from exc
+        except urllib.error.URLError as exc:
+            if _is_timeout_or_disconnect(exc) and attempt < max_retries:
+                _timeout_or_disconnect_retried = True
+                time.sleep(base_delay_seconds * (2**attempt))
+                continue
+            raise ProviderTransportError(f"Provider HTTP request failed: {exc}") from exc
         except (
-            urllib.error.URLError,
             TimeoutError,
             socket.timeout,
             ConnectionError,
-            HTTPException,
             IncompleteRead,
+        ) as exc:
+            if attempt < max_retries:
+                _timeout_or_disconnect_retried = True
+                time.sleep(base_delay_seconds * (2**attempt))
+                continue
+            raise ProviderTransportError(f"Provider HTTP request failed: {exc}") from exc
+        except (
+            HTTPException,
             OSError,
             UnicodeDecodeError,
         ) as exc:
@@ -272,6 +315,19 @@ def extract_token_usage(provider: str, response: dict[str, Any]) -> TokenUsage |
             )
     except (TypeError, ValueError):
         return None
+    return None
+
+
+def extract_response_model(provider: str, response: dict[str, Any]) -> str | None:
+    """Read the model version that actually answered this provider reply."""
+    provider = provider.lower()
+    raw: Any = None
+    if provider in {"openai", "xai", "anthropic"}:
+        raw = response.get("model")
+    elif provider == "google":
+        raw = response.get("modelVersion")
+    if isinstance(raw, str) and raw.strip():
+        return raw.strip()
     return None
 
 
@@ -473,6 +529,7 @@ class BYOKAdapterConfig:
     output_cost_per_1m: float | None = None
     temperature: float | None = 0.0
     max_output_tokens: int | None = None
+    http_timeout_seconds: float = DEFAULT_HTTP_TIMEOUT_SECONDS
 
 
 @dataclass
@@ -533,6 +590,7 @@ class BYOKLLMAdapter:
                 text="[DRY-RUN] No external API call was sent.",
                 estimated_cost_usd=0.0,
                 finish_reason="dry_run",
+                response_model=None,
             )
 
         api_key = self.resolve_api_key()
@@ -543,8 +601,17 @@ class BYOKLLMAdapter:
                 f"{self.config.provider!r}. Set it in your environment or use --dry-run."
             )
         url, headers, payload = self._build_request(prompt, api_key)
+        reset_timeout_or_disconnect_retried()
         try:
-            response = self.transport(url, headers, payload)
+            if self.transport is default_http_transport:
+                response = default_http_transport(
+                    url,
+                    headers,
+                    payload,
+                    timeout_seconds=self.config.http_timeout_seconds,
+                )
+            else:
+                response = self.transport(url, headers, payload)
             if not isinstance(response, dict):
                 raise ProviderTransportError("Provider HTTP response was not a JSON object.")
             usage = extract_token_usage(self.config.provider, response)
@@ -553,11 +620,14 @@ class BYOKLLMAdapter:
                 input_cost_per_1m=self.config.input_cost_per_1m,
                 output_cost_per_1m=self.config.output_cost_per_1m,
             )
+            if timeout_or_disconnect_retried():
+                cost = None
             completion = CompletionResult(
                 text=self._extract_text(response),
                 usage=usage,
                 estimated_cost_usd=cost,
                 finish_reason=self._extract_finish_reason(response),
+                response_model=extract_response_model(self.config.provider, response),
             )
         except ProviderTransportError:
             self.spent_cost_usd = None
@@ -710,6 +780,7 @@ class BYOKLLMAdapter:
             "max_output_tokens": resolve_max_output_tokens(
                 provider, self.config.model_name, self.config.max_output_tokens
             ),
+            "http_timeout_seconds": float(self.config.http_timeout_seconds),
         }
         if provider in {"openai", "xai", "anthropic"}:
             if "temperature" in payload:
@@ -752,6 +823,7 @@ class BYOKLLMAdapter:
                         message=completion.text,
                         proposal_allocation=baseline,
                         finish_reason=completion.finish_reason,
+                        response_model=completion.response_model,
                     )
                 ],
                 final_allocation=baseline,
@@ -779,6 +851,7 @@ class BYOKLLMAdapter:
                     proposal_allocation=allocation,
                     parse_failed=parse_failed,
                     finish_reason=completion.finish_reason,
+                    response_model=completion.response_model,
                 )
             ],
             final_allocation=allocation or {},

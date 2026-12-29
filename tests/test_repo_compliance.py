@@ -19,6 +19,12 @@ IGNORED_DIRS = {
     "build",
 }
 
+# Local untracked paper drafts must not enter GitHub, and must not fail the
+# English-only gate while they remain outside the uploaded tree.
+IGNORED_PATH_PREFIXES = (
+    Path("DISPATCH") / "eswa_submission_20261223",
+)
+
 TEXT_EXTENSIONS = {
     ".py",
     ".md",
@@ -55,6 +61,9 @@ def _iter_tracked_text_files() -> list[Path]:
     files: list[Path] = []
     for path in REPO_ROOT.rglob("*"):
         if any(part in IGNORED_DIRS for part in path.parts):
+            continue
+        rel = path.relative_to(REPO_ROOT)
+        if any(rel == prefix or prefix in rel.parents for prefix in IGNORED_PATH_PREFIXES):
             continue
         if path.is_file() and (path.suffix.lower() in TEXT_EXTENSIONS or path.name == ".gitignore"):
             files.append(path)
