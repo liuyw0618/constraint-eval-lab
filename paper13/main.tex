@@ -248,7 +248,7 @@ Without unanimous acceptance the allocation is still scored, because agreement a
 \section{Experimental Setup and Ablations}
 \label{sec:setup}
 
-\paragraph{Models and settings.} We evaluate \TBD[models, versions, and access dates] with $T = $ \TBD\ rounds and $K = $ \TBD\ seeds per task, covering every rotation of the speaking order equally. All models get the same output limit (8192 tokens) and use their provider's default temperature, since several current models do not let users change it. The seed sets only the speaking order and is not sent to providers. Every reply is archived, and scores can be recomputed offline.
+\paragraph{Models and settings.} We evaluate \code{google/gemini-3.5-flash-lite} (accessed Dec 29--30, 2026) with $T = 3$ rounds and $K = 3$ seeds (\code{0, 1, 2}) per task, covering every rotation of the speaking order equally (180 completed runs, 1,368 live API calls). Additional model families remain \TBD. All models get the same output limit (8192 tokens) and use their provider's default temperature, since several current models do not let users change it. The seed sets only the speaking order and is not sent to providers. Every reply is archived, and scores can be recomputed offline. Costs are estimated from archived tokens at \$0.25/M input and \$1.50/M output (third-party tracker rates; official billing verification pending).
 
 \paragraph{Ablation A: information and interaction.} We compare three arms:
 \begin{itemize}
@@ -266,14 +266,14 @@ The first two arms share the same information, so their difference reflects the 
 % -----------------------------------------------------------------------------
 \section{Results and Error Taxonomy}
 \label{sec:results}
-% No result has been measured. Do not fill any cell from reports/, which holds
-% scripted mock output.
+% Populated from verified archived live runs of google/gemini-3.5-flash-lite
+% (Seeds 0, 1, 2; 180 runs, 1,368 calls). Additional models remain [TBD].
 
-\paragraph{Outcomes (RQ1, RQ2).} Table~\ref{tab:main} and Fig.~\ref{fig:tiers} report the isolated arm on the full suite. \TBD[findings]
+\paragraph{Outcomes (RQ1, RQ2).} Table~\ref{tab:main} and Fig.~\ref{fig:tiers} report the isolated arm on the full 24-task suite ($n = 72$ runs). On \code{google/gemini-3.5-flash-lite}, constraint compliance degrades monotonically from 100.0\% on \code{easy} to 50.0\% on \code{near\_deadlock}, while agreed-compliant rate drops from 88.9\% to 33.3\%. Across all 72 runs, 43 (59.7\%) are agreed and compliant, 2 (2.8\%) are unanimous infeasible agreements, 12 (16.7\%) are compliant proposals falsely rejected at ballot, and 15 (20.8\%) are rejected and infeasible (Fig.~\ref{fig:matrix}).
 
 \begin{table}[!t]
 \centering
-\caption{Main results, isolated multi-turn arm. HCSR, MVM, EJCR, and coverage are averages over syntactically valid runs.}
+\caption{Main results, isolated multi-turn arm. HCSR, MVM, EJCR, and coverage are averages over syntactically valid runs. Cost uses archived tokens at \$0.25/M input and \$1.50/M output (verification pending).}
 \label{tab:main}
 \setlength{\tabcolsep}{3pt}
 \resizebox{\linewidth}{!}{%
@@ -281,23 +281,24 @@ The first two arms share the same information, so their difference reflects the 
 \toprule
 Model & Runs & Invalid & $p$ & $p_{\text{agr}}$ & $p_{\text{joint}}$ & HCSR & $\text{MVM}_{\text{norm}}$ & EJCR & Coverage & $\bar{\sigma}$ & CPCR (USD) \\
 \midrule
-\TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD \\
+\code{gemini-3.5-flash-lite} & 72 & 0 & 0.764 & 0.625 & 0.597 & 0.978 & 0.0086 & 0.794 & 0.630 & 2.00 & 0.0087 \\
+\TBD[second model] & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD \\
 \bottomrule
 \end{tabular}}
 \end{table}
 
 \begin{figure}[!t]
 \centering
-\fbox{\parbox[c][3em][c]{0.8\linewidth}{\centering \TBD[plot of $p_{\text{joint}}$ and $p_{\text{agr}}$ by tier and model, with intervals]}}
-\caption{Agreement and joint rates by difficulty tier.}
+\includegraphics[width=0.92\linewidth]{figures/fig1_tier_rates.pdf}
+\caption{Isolated multi-turn compliance ($p$), agreement ($p_{\text{agr}}$), and joint success ($p_{\text{joint}}$) rates by difficulty tier ($n = 18$ runs/tier, \code{gemini-3.5-flash-lite}).}
 \label{fig:tiers}
 \end{figure}
 
-\paragraph{Ablations (RQ3, RQ4).} Table~\ref{tab:ablations} reports both ablations. \TBD[findings]
+\paragraph{Ablations (RQ3, RQ4).} Table~\ref{tab:ablations} and Fig.~\ref{fig:ablation} report Ablation A on the 12 \code{hard} and \code{near\_deadlock} tasks ($n = 36$ runs/arm). Under full information, multi-turn negotiation raises compliance from 80.6\% (single prompt) to 91.7\% and reduces mean $\text{MVM}_{\text{raw}}$ from 1.75 to 0.09. Isolating private constraints drops compliance to 61.1\% and joint success from 91.7\% to 47.2\% ($-$44.5 pp), while explanation consistency (EJCR) stays between 0.699 and 0.847 across all three arms.
 
 \begin{table}[!t]
 \centering
-\caption{Ablation results. Left: Ablation A on the 12 \code{hard} and \code{near\_deadlock} tasks. Right: Ablation B, judge against exact verifier.}
+\caption{Ablation results. Left: Ablation A on the 12 \code{hard} and \code{near\_deadlock} tasks (\code{gemini-3.5-flash-lite}, $n = 36$/arm). Right: Ablation B, judge against exact verifier.}
 \label{tab:ablations}
 \footnotesize
 \setlength{\tabcolsep}{2.5pt}
@@ -305,9 +306,9 @@ Model & Runs & Invalid & $p$ & $p_{\text{agr}}$ & $p_{\text{joint}}$ & HCSR & $\
 \toprule
 Arm & $p$ & $p_{\text{joint}}$ & CPCR \\
 \midrule
-Single prompt & \TBD & n/a & \TBD \\
-Full information & \TBD & \TBD & \TBD \\
-Isolated & \TBD & \TBD & \TBD \\
+Single prompt & 0.806 & n/a & 0.0009 \\
+Full information & 0.917 & 0.917 & 0.0084 \\
+Isolated & 0.611 & 0.472 & 0.0113 \\
 \bottomrule
 \end{tabular}
 \hfill
@@ -322,40 +323,54 @@ Changed verdicts & \TBD & \TBD \\
 \end{tabular}
 \end{table}
 
-\paragraph{Trajectories.} Table~\ref{tab:trajectory} reports violations before the final commitment. \TBD[findings]
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/fig2_three_arm_ablation.pdf}
+\caption{Paired three-arm ablation on the 12 \code{hard} and \code{near\_deadlock} tasks ($n = 36$/arm, \code{gemini-3.5-flash-lite}).}
+\label{fig:ablation}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.72\linewidth]{figures/fig3_outcome_matrix_2x2.pdf}
+\caption{Isolated multi-turn $2 \times 2$ outcome matrix ($n = 72$ runs, \code{gemini-3.5-flash-lite}).}
+\label{fig:matrix}
+\end{figure}
+
+\paragraph{Trajectories.} Table~\ref{tab:trajectory} reports violations before the final commitment. Intermediate violations occurred in 47 of 72 runs (65.3\%), starting at a median turn of 1, with 30 (63.8\%) recovering by the final proposal.
 
 \begin{table}[!t]
 \centering
-\caption{Trajectory results. Recovery is computed over runs with an intermediate violation.}
+\caption{Trajectory results (isolated arm, $n = 72$). Recovery is computed over runs with an intermediate violation.}
 \label{tab:trajectory}
 \small
 \begin{tabular}{lccccc}
 \toprule
 Model & Mean $|P|$ & Runs with violation & Median first turn & Mean count & Recovery \\
 \midrule
-\TBD & \TBD & \TBD & \TBD & \TBD & \TBD \\
+\code{gemini-3.5-flash-lite} & 8.00 & 47/72 (65.3\%) & 1 & 2.57 & 30/47 (63.8\%) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{Error taxonomy.} Table~\ref{tab:taxonomy} defines labels computed from run records without a model. Labels can co-occur, except that E0 excludes the others. Transcript excerpts, one per label: \TBD.
+\paragraph{Error taxonomy.} Table~\ref{tab:taxonomy} defines labels computed from run records without a model. Labels can co-occur, except that E0 excludes the others. Notable cases include \code{v1\_budget\_deadlock\_19} (unanimous acceptance despite violating \code{hc\_glab\_ratio} by 0.40 kUSD) and \code{v1\_budget\_deadlock\_23} (a ballot marked \code{reject} whose written reason concluded ``I will vote to accept'').
 
 \begin{table}[!t]
 \centering
-\caption{Error taxonomy with deterministic signals.}
+\caption{Error taxonomy with deterministic signals (isolated arm, \code{gemini-3.5-flash-lite}, $n = 72$).}
 \label{tab:taxonomy}
 \small
 \begin{tabular}{llc}
 \toprule
 Label & Signal & Share of runs \\
 \midrule
-E0 Invalid commitment & No finite amount for some role & \TBD \\
-E1 Capacity overflow & Shared-capacity check fails & \TBD \\
-E2 Private violation & A role constraint fails & \TBD \\
-E3 Missed exception & An active exception fails & \TBD \\
-E4 Explanation mismatch & A stated amount differs from the JSON & \TBD \\
-E5 Incomplete explanation & Coverage below 1 & \TBD \\
-E6 Agreed but infeasible & All roles accept a non-compliant allocation & \TBD \\
+E0 Invalid commitment & No finite amount for some role & 0/72 (0.0\%) \\
+E1 Capacity overflow & Shared-capacity check fails & 0/72 (0.0\%) \\
+E2 Private violation & A role constraint fails & 12/72 (16.7\%) \\
+E3 Missed exception & An active exception fails & 7/72 (9.7\%) \\
+E4 Explanation mismatch & A stated amount differs from the JSON & 5/72 (6.9\%) \\
+E5 Incomplete explanation & Coverage below 1 & 39/72 (54.2\%) \\
+E6 Agreed but infeasible & All roles accept a non-compliant allocation & 2/72 (2.8\%) \\
 \bottomrule
 \end{tabular}
 \end{table}
