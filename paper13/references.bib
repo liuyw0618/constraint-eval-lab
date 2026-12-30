@@ -1,31 +1,29 @@
-% Paper 13 references: UNVERIFIED STUBS.
-%
-% Every entry comes from DISPATCH/inbox/lit_scan_wave1.md and nothing else.
-% None has been checked against its primary source. First names, coauthors, full
-% titles, pages, publishers, URLs, and DOIs are omitted because the scan does
-% not give them. Do not guess them.
-%
-% To verify an entry: open the primary source, correct and complete the fields,
-% confirm that Section 2 of main.tex describes the work accurately, then delete
-% the VERIFY_SOURCE comment and the note field, and change \vcite to \cite.
-%
-% Entries stay active so that main.tex compiles. The note field prints
-% [VERIFY_SOURCE] in the bibliography until it is removed.
+% Paper 13 references.
+% Verified entries (9/16) are updated directly from primary sources
+% (PMLR, ACL Anthology, arXiv): negotiationarena, toolsandbox, bfcl,
+% sopbench, cctu, deepplanning, agentjudgebench, xiong_drafts, faithfulcot.
+% Unverified entries (7/16) retain % VERIFY_SOURCE and original stub fields
+% pending primary source access.
 %
 % Topics that still need a reference (marked [CITE: ...] in main.tex):
 %   LLM agents for negotiation; multi-agent resource allocation;
 %   LLM-as-a-Judge; sycophancy in language models
 
-% VERIFY_SOURCE: Title is the short form given in the scan. Confirm the full title.
 @inproceedings{negotiationarena,
-  author    = {{Bianchi} and others},
-  title     = {{NegotiationArena}},
-  booktitle = {ICML},
+  author    = {Bianchi, Federico and Chia, Patrick John and Yuksekgonul, Mert and Tagliabue, Jacopo and Jurafsky, Dan and Zou, James},
+  title     = {How Well Can {LLM}s Negotiate? {N}egotiation{A}rena Platform and Analysis},
+  booktitle = {Proceedings of the 41st International Conference on Machine Learning},
+  editor    = {Salakhutdinov, Ruslan and Kolter, Zico and Heller, Katherine and Weller, Adrian and Oliver, Nuria and Scarlett, Jonathan and Berkenkamp, Felix},
+  volume    = {235},
+  series    = {Proceedings of Machine Learning Research},
+  pages     = {3935--3951},
+  month     = {21--27 Jul},
   year      = {2024},
-  note      = {[VERIFY\_SOURCE]}
+  publisher = {PMLR},
+  url       = {https://proceedings.mlr.press/v235/bianchi24a.html}
 }
 
-% VERIFY_SOURCE: Title is the short form given in the scan. Confirm the full title.
+% VERIFY_SOURCE: Primary source page not yet checked.
 @inproceedings{abdelnabi_cooperation,
   author    = {{Abdelnabi} and others},
   title     = {Cooperation, Competition, and Maliciousness},
@@ -34,7 +32,7 @@
   note      = {[VERIFY\_SOURCE]}
 }
 
-% VERIFY_SOURCE: Title is the short form given in the scan. Confirm the full title.
+% VERIFY_SOURCE: OpenReview URL blocked by browser verification; pending arXiv/proceedings check.
 @inproceedings{concordia,
   author    = {{Smith} and others},
   title     = {{Concordia} Mixed-Motive Generalization},
@@ -43,7 +41,7 @@
   note      = {[VERIFY\_SOURCE]}
 }
 
-% VERIFY_SOURCE: The scan is unsure of the venue. Closest related work: verify first.
+% VERIFY_SOURCE: OpenReview URL blocked by browser verification; pending arXiv/proceedings check.
 @inproceedings{agenticpay,
   author    = {{Liu} and others},
   title     = {From Chats to Markets: {AgenticPay}},
@@ -52,7 +50,7 @@
   note      = {[VERIFY\_SOURCE]}
 }
 
-% VERIFY_SOURCE: Title is the short form given in the scan. Confirm the full title.
+% VERIFY_SOURCE: OpenReview URL blocked by browser verification; pending arXiv/proceedings check.
 @inproceedings{taubench,
   author    = {{Yao} and others},
   title     = {{tau-bench}},
@@ -61,7 +59,7 @@
   note      = {[VERIFY\_SOURCE]}
 }
 
-% VERIFY_SOURCE: Title is the short form given in the scan. Confirm the full title.
+% VERIFY_SOURCE: OpenReview URL blocked by browser verification; pending arXiv/proceedings check.
 @inproceedings{agentdojo,
   author    = {{Debenedetti} and others},
   title     = {{AgentDojo}},
@@ -70,61 +68,90 @@
   note      = {[VERIFY\_SOURCE]}
 }
 
-% VERIFY_SOURCE: Title is the short form given in the scan. Confirm the full title.
 @inproceedings{toolsandbox,
-  author    = {{Lu} and others},
-  title     = {{ToolSandbox}},
-  booktitle = {Findings of NAACL},
+  author    = {Lu, Jiarui and Holleis, Thomas and Zhang, Yizhe and Aumayer, Bernhard and Nan, Feng and Bai, Haoping and Ma, Shuang and Ma, Shen and Li, Mengyu and Yin, Guoli and Wang, Zirui and Pang, Ruoming},
+  title     = {{T}ool{S}andbox: A Stateful, Conversational, Interactive Evaluation Benchmark for {LLM} Tool Use Capabilities},
+  editor    = {Chiruzzo, Luis and Ritter, Alan and Wang, Lu},
+  booktitle = {Findings of the {A}ssociation for {C}omputational {L}inguistics: {NAACL} 2025},
+  month     = apr,
   year      = {2025},
-  note      = {[VERIFY\_SOURCE]}
+  address   = {Albuquerque, New Mexico},
+  publisher = {Association for Computational Linguistics},
+  pages     = {1160--1183},
+  url       = {https://aclanthology.org/2025.findings-naacl.65/},
+  doi       = {10.18653/v1/2025.findings-naacl.65}
 }
 
-% VERIFY_SOURCE: Title is the short form given in the scan. Confirm the full title.
 @inproceedings{bfcl,
-  author    = {{Patil} and others},
-  title     = {{BFCL}},
-  booktitle = {ICML},
+  author    = {Patil, Shishir G and Mao, Huanzhi and Yan, Fanjia and Ji, Charlie Cheng-Jie and Suresh, Vishnu and Stoica, Ion and Gonzalez, Joseph E.},
+  title     = {The Berkeley Function Calling Leaderboard ({BFCL}): From Tool Use to Agentic Evaluation of Large Language Models},
+  editor    = {Singh, Aarti and Fazel, Maryam and Hsu, Daniel and Lacoste-Julien, Simon and Berkenkamp, Felix and Maharaj, Tegan and Wagstaff, Kiri and Zhu, Jerry},
+  booktitle = {Proceedings of the 42nd International Conference on Machine Learning},
+  volume    = {267},
+  series    = {Proceedings of Machine Learning Research},
+  pages     = {48371--48392},
+  month     = {13--19 Jul},
   year      = {2025},
-  note      = {[VERIFY\_SOURCE]}
+  publisher = {PMLR},
+  url       = {https://proceedings.mlr.press/v267/patil25a.html}
 }
 
-% VERIFY_SOURCE: Title is the short form given in the scan. Confirm the full title.
 @inproceedings{sopbench,
-  author    = {{Li} and others},
-  title     = {{SOPBench}},
-  booktitle = {EMNLP},
+  author    = {Li, Zekun and Huang, Shinda and Wang, Jiangtian and Zhang, Nathan and Antoniades, Antonis and Hua, Wenyue and Zhu, Kaijie and Zeng, Sirui and Wang, Chi and Wang, William Yang and Yan, Xifeng},
+  title     = {{SOPB}ench: Evaluating Language Agents at Following Standard Operating Procedures and Constraints},
+  editor    = {Lee, Hung-Yi and Dev, Sunipa and Li, Junyi Jessy and Elliott, Desmond},
+  booktitle = {Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing},
+  month     = oct,
   year      = {2026},
-  note      = {[VERIFY\_SOURCE]}
+  address   = {Budapest, Hungary},
+  publisher = {Association for Computational Linguistics},
+  pages     = {21561--21616},
+  url       = {https://aclanthology.org/2026.emnlp-main.936/},
+  doi       = {10.18653/2026.emnlp-main.936}
 }
 
-% VERIFY_SOURCE: Title is the short form given in the scan. Confirm the full title.
 @inproceedings{cctu,
-  author    = {{Ye} and others},
-  title     = {{CCTU}},
-  booktitle = {Findings of IJCNLP-AACL},
+  author    = {Ye, Junjie and Zhang, Guoqiang and Fu, Wenjie and Li, Zelin and Gui, Tao and Zhang, Qi and Huang, Xuanjing},
+  title     = {{CCTU}: A Benchmark for Tool Use under Complex Constraints},
+  editor    = {Zhang, Yue and Xu, Ruifeng and Purwarianti, Ayu and Rong, Tong and Suzuki, Jun},
+  booktitle = {Findings of the {A}ssociation for {C}omputational {L}inguistics: {IJCNLP}-{AACL} 2026},
+  month     = nov,
   year      = {2026},
-  note      = {[VERIFY\_SOURCE]}
+  address   = {Hengqin, China},
+  publisher = {Association for Computational Linguistics},
+  pages     = {1708--1745},
+  url       = {https://aclanthology.org/2026.findings-aacl.85/},
+  doi       = {10.18653/2026.findings-aacl.85}
 }
 
-% VERIFY_SOURCE: Title is the short form given in the scan. Confirm the full title.
 @inproceedings{deepplanning,
-  author    = {{Zhang} and others},
-  title     = {{DeepPlanning}},
-  booktitle = {ACL},
+  author    = {Zhang, Yinger and Jiang, Shutong and Li, Renhao and Tu, Jianhong and Su, Yang and Deng, Lianghao and Guo, Xudong and Lv, ChenXu and Lin, Junyang},
+  title     = {DeepPlanning: Benchmarking Long-Horizon Agentic Planning with Verifiable Constraints},
+  editor    = {Liakata, Maria and Moreira, Viviane P. and Zhang, Jiajun and Jurgens, David},
+  booktitle = {Proceedings of the 64th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)},
+  month     = jul,
   year      = {2026},
-  note      = {[VERIFY\_SOURCE]}
+  address   = {San Diego, California, United States},
+  publisher = {Association for Computational Linguistics},
+  pages     = {7377--7407},
+  url       = {https://aclanthology.org/2026.acl-long.335/},
+  doi       = {10.18653/v1/2026.acl-long.335}
 }
 
-% VERIFY_SOURCE: Title is the short form given in the scan. Confirm the full title.
 @inproceedings{agentjudgebench,
-  author    = {{Verma} and others},
-  title     = {{AgentJudgeBench}},
-  booktitle = {EMNLP},
-  year      = {2026},
-  note      = {[VERIFY\_SOURCE]}
+  author        = {Verma, Abhigya and Saha, Amit Kumar and Subramanian, Seganrasan and Aluru, Sai Harshitha},
+  title         = {AgentJudgeBench: A Multi-Difficulty Benchmark for Evaluating {LLM} Judges on Agentic Tool-Calling},
+  booktitle     = {Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing},
+  year          = {2026},
+  eprint        = {2608.26623},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  url           = {https://arxiv.org/abs/2608.26623},
+  doi           = {10.48550/arXiv.2608.26623},
+  note          = {Accepted as a main conference paper at EMNLP 2026}
 }
 
-% VERIFY_SOURCE: Title is the short form given in the scan. Confirm the full title. Check the accent in the second author's name.
+% VERIFY_SOURCE: Primary source page not yet checked.
 @inproceedings{zhao_consistency,
   author    = {{Zhao} and {Daume III}},
   title     = {Prediction-Explanation Consistency},
@@ -133,25 +160,32 @@
   note      = {[VERIFY\_SOURCE]}
 }
 
-% VERIFY_SOURCE: Title is the short form given in the scan. Confirm the full title.
-@inproceedings{xiong_drafts,
-  author    = {{Xiong} and others},
-  title     = {Faithfulness of Thinking Drafts},
-  booktitle = {NeurIPS},
-  year      = {2025},
-  note      = {[VERIFY\_SOURCE]}
+@misc{xiong_drafts,
+  author        = {Xiong, Zidi and Chen, Shan and Qi, Zhenting and Lakkaraju, Himabindu},
+  title         = {Measuring the Faithfulness of Thinking Drafts in Large Reasoning Models},
+  year          = {2025},
+  eprint        = {2505.13774},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  url           = {https://arxiv.org/abs/2505.13774},
+  doi           = {10.48550/arXiv.2505.13774}
 }
 
-% VERIFY_SOURCE: The scan names no authors.
 @inproceedings{faithfulcot,
-  author    = {{Authors not given in scan}},
-  title     = {Can Faithful {CoT} Improve Multi-turn {LLM} Agents?},
-  booktitle = {LMPlayground Workshop},
+  author    = {Gu, Tianle and Yang, Xinqi and Teng, Yan},
+  title     = {Can Faithful {C}o{T} Improve Multi-turn {LLM} Agents? Effectiveness, Boundaries, and Paradoxes},
+  editor    = {Suglia, Alessandro and Giulianelli, Mario and Schlangen, David and Bernardi, Raffaella and Fern{\'a}ndez, Raquel and Hakimov, Sherzod and McCallum, Sabrina and Mazzaccara, Davide and Le, Dieu-Thu and Lemon, Oliver and Koller, Alexander},
+  booktitle = {The Proceedings of Improving Language Models through Learning from Dialogue Game Interaction},
+  month     = oct,
   year      = {2026},
-  note      = {[VERIFY\_SOURCE]}
+  address   = {Budapest, Hungary},
+  publisher = {Association for Computational Linguistics},
+  pages     = {19--29},
+  url       = {https://aclanthology.org/2026.lmplayschool-1.2/},
+  doi       = {10.18653/2026.lmplayschool-1.2}
 }
 
-% VERIFY_SOURCE: Confirm all fields.
+% VERIFY_SOURCE: Primary source page not yet checked.
 @inproceedings{montese_illusion,
   author    = {{Montese} and others},
   title     = {The Illusion of Explainability with {LLMs} and {LLM}-Agents},

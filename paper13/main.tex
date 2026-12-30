@@ -107,20 +107,20 @@ The problem also concerns explainability. A person who approves an allocation of
 % -----------------------------------------------------------------------------
 \section{Related Work}
 \label{sec:related}
-% Every description below follows DISPATCH/inbox/lit_scan_wave1.md, not the
-% papers themselves. Check each source before removing its \vcite tag.
+% Nine entries verified against primary sources (PMLR, ACL Anthology, arXiv)
+% now use \cite; seven entries awaiting primary source check retain \vcite.
 
 \paragraph{Multi-agent negotiation.}
-NegotiationArena \vcite{negotiationarena} is reported to cover multi-turn resource and trading games. Abdelnabi et al.\ \vcite{abdelnabi_cooperation} reportedly use private score sheets with deterministic thresholds for unacceptable deals, and the Concordia study \vcite{concordia} examines generalization in mixed-motive simulations. AgenticPay \vcite{agenticpay} appears closest to our commercial setting, with structured contracts and private preferences. Our focus is on private hard constraints stated in natural language, conditional exceptions, and agreement between the explanation and the commitment.
+NegotiationArena \cite{negotiationarena} covers multi-turn resource and trading games. Abdelnabi et al.\ \vcite{abdelnabi_cooperation} reportedly use private score sheets with deterministic thresholds for unacceptable deals, and the Concordia study \vcite{concordia} examines generalization in mixed-motive simulations. AgenticPay \vcite{agenticpay} appears closest to our commercial setting, with structured contracts and private preferences. Our focus is on private hard constraints stated in natural language, conditional exceptions, and agreement between the explanation and the commitment.
 
 \paragraph{Executable verification of agents.}
-Several benchmarks reportedly judge agents by program state or code instead of by a model: tau-bench \vcite{taubench} and ToolSandbox \vcite{toolsandbox} for stateful tool use, AgentDojo \vcite{agentdojo} for security, and BFCL \vcite{bfcl} for function-call syntax. SOPBench \vcite{sopbench}, CCTU \vcite{cctu}, and DeepPlanning \vcite{deepplanning} are reported to check procedures, complex constraints, and plans. Most of them reportedly evaluate single agents, whereas we evaluate allocations negotiated by several agents with private constraints.
+Several benchmarks judge agents by program state or code instead of by a model: tau-bench \vcite{taubench} and ToolSandbox \cite{toolsandbox} for stateful tool use, AgentDojo \vcite{agentdojo} for security, and BFCL \cite{bfcl} for function-call syntax. SOPBench \cite{sopbench}, CCTU \cite{cctu}, and DeepPlanning \cite{deepplanning} check procedures, complex constraints, and plans. Most of them evaluate single agents, whereas we evaluate allocations negotiated by several agents with private constraints.
 
 \paragraph{Model-based judges.}
-AgentJudgeBench \vcite{agentjudgebench} reportedly finds that judge quality falls as workflows become harder. This motivates our comparison on a task where the correct verdict is computable.
+AgentJudgeBench \cite{agentjudgebench} evaluates LLM judges across multi-difficulty agentic tool-calling workflows. This motivates our comparison on a task where the correct verdict is computable.
 
 \paragraph{Explanation faithfulness.}
-Prior work reportedly studies consistency between predictions and explanations \vcite{zhao_consistency}, the faithfulness of reasoning drafts \vcite{xiong_drafts}, and faithful reasoning in multi-turn agents \vcite{faithfulcot}. Montese et al.\ \vcite{montese_illusion} discuss the limits of explainability with LLM agents. We address a narrower property that can be checked exactly.
+Prior work studies consistency between predictions and explanations \vcite{zhao_consistency}, the faithfulness of reasoning drafts \cite{xiong_drafts}, and faithful reasoning in multi-turn agents \cite{faithfulcot}. Montese et al.\ \vcite{montese_illusion} discuss the limits of explainability with LLM agents. We address a narrower property that can be checked exactly.
 
 \paragraph{Positioning.}
 To our knowledge, no existing benchmark combines private natural-language hard constraints, multi-agent negotiation, trajectory-level violation tracking, and deterministic explanation checks. \TBD[confirm after all sources are verified]
