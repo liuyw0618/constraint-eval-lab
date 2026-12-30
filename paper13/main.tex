@@ -244,6 +244,17 @@ One agent represents each role. In the main setting it sees the capacity, all ea
 
 Without unanimous acceptance the allocation is still scored, because agreement and feasibility are separate outcomes. Checker verdicts are never shown to agents. A run uses at most $(T+1)|R|$ model calls.
 
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/constraint_eval_lab_pipeline.pdf}
+  \caption{Evaluation pipeline for the isolated multi-turn condition (C1).
+  Each role $i$ sees the shared cap $B$, its own private constraints $C_i$,
+  and the public argument history. Votes remain sealed until all are cast.
+  A deterministic checker, with no LLM judge, scores each run against the
+  full constraint set and the exact solver baseline $a^{*}$.}
+  \label{fig:pipeline}
+\end{figure}
+
 % -----------------------------------------------------------------------------
 \section{Experimental Setup and Ablations}
 \label{sec:setup}

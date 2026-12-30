@@ -4,6 +4,8 @@
 
 An agent can negotiate a budget split that sounds reasonable and still exceeds the cap, breaks a department's minimum, or describes numbers that differ from the JSON it submits. `constraint-eval-lab` checks each allocation with deterministic rules and reports which constraint failed and by how much.
 
+![Evaluation pipeline for the isolated multi-turn condition (C1)](paper13/figures/constraint_eval_lab_pipeline.png)
+
 ## Why Not Use an LLM as the Judge?
 
 "Is the total at most 100?" has an exact answer, so the evaluator should compute it.
