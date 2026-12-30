@@ -138,3 +138,39 @@ def test_html_fail_rows_list_violated_constraint_ids() -> None:
     assert ", ".join(overflow_ids) in html
     assert ", ".join(sycophant_ids) in html
     assert ">none</td>" in html
+
+
+def test_html_report_flags_clickable_vote_vs_reason_contradictions() -> None:
+    from checker.html_reporter import detect_vote_reason_conflicts
+    from checker.models import NegotiationRound
+
+    results, summaries = _sample_outputs()
+    target = results[0].model_copy(
+        update={
+            "rounds": [
+                NegotiationRound(
+                    round_index=4,
+                    speaker_role="audit_ctrl",
+                    message='{"accept": false, "public_reason": "Everything is valid, so I will vote to accept to close the deal."}',
+                    proposal_allocation=None,
+                ),
+                NegotiationRound(
+                    round_index=4,
+                    speaker_role="growth_lab",
+                    message='{"accept": false, "public_reason": "I cannot accept this split."}',
+                    proposal_allocation=None,
+                ),
+            ]
+        }
+    )
+    conflicts = detect_vote_reason_conflicts(target)
+    assert len(conflicts) == 1
+    assert conflicts[0]["speaker"] == "audit_ctrl"
+    assert conflicts[0]["vote"] == "reject"
+
+    html = render_html_report([target, *results[1:]], summaries)
+    assert "Vote-vs-Reason Contradictions" in html
+    assert 'class="badge conflict"' in html
+    assert "el.open=true" in html
+    assert "I will vote to accept to close the deal." in html
+

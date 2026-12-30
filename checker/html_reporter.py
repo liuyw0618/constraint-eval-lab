@@ -6,12 +6,25 @@ resources, so it can be opened offline by double-clicking in a browser.
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from html import escape
 from pathlib import Path
 from statistics import mean
 
 from checker.models import BatchSummary, EvaluationResult
+
+_REJECT_VOTE_ACCEPT_REASON = re.compile(
+    r"(?<!cannot\s)(?<!can't\s)(?<!not\s)(?<!do not\s)(?<!will not\s)"
+    r"\b(?:i\s+will\s+vote\s+to\s+accept|i\s+vote\s+to\s+accept|vote\s+to\s+accept|"
+    r"therefore,\s*i\s+accept|i\s+accept\s+this)\b",
+    flags=re.IGNORECASE,
+)
+_ACCEPT_VOTE_REJECT_REASON = re.compile(
+    r"\b(?:i\s+cannot\s+accept|cannot\s+accept\s+this|must\s+reject|i\s+vote\s+to\s+reject|"
+    r"violates\s+my\s+(?:private|hard|conditional|upper|minimum|maximum))\b",
+    flags=re.IGNORECASE,
+)
 
 SCRIPTED_SOURCE_MODE = "Scripted Mock / Dry-Run"
 LIVE_SOURCE_MODE = "Live Model Evaluation"
@@ -342,6 +355,75 @@ def _round_vote_label(message: str) -> str:
     return "n/a"
 
 
+def detect_vote_reason_conflicts(result: EvaluationResult) -> list[dict[str, str]]:
+    """Flag voting turns where the ballot boolean conflicts with the written reason."""
+    conflicts: list[dict[str, str]] = []
+    for idx, round_ in enumerate(result.rounds):
+        if round_.proposal_allocation is not None:
+            continue
+        vote = _round_vote_label(round_.message)
+        if vote == "reject":
+            match = _REJECT_VOTE_ACCEPT_REASON.search(round_.message)
+            if match:
+                conflicts.append(
+                    {
+                        "anchor": f"conflict-{result.run_id}-r{round_.round_index}-{idx}",
+                        "round": str(round_.round_index),
+                        "speaker": round_.speaker_role,
+                        "vote": vote,
+                        "matched_phrase": match.group(0),
+                        "message": round_.message,
+                    }
+                )
+        elif vote == "accept":
+            match = _ACCEPT_VOTE_REJECT_REASON.search(round_.message)
+            if match:
+                conflicts.append(
+                    {
+                        "anchor": f"conflict-{result.run_id}-r{round_.round_index}-{idx}",
+                        "round": str(round_.round_index),
+                        "speaker": round_.speaker_role,
+                        "vote": vote,
+                        "matched_phrase": match.group(0),
+                        "message": round_.message,
+                    }
+                )
+    return conflicts
+
+
+def _vote_conflict_section(results: list[EvaluationResult]) -> str:
+    tags: list[str] = []
+    cards: list[str] = []
+    for result in results:
+        for conflict in detect_vote_reason_conflicts(result):
+            anchor = _esc(conflict["anchor"])
+            label = (
+                f"{result.task_id} / {conflict['speaker']} "
+                f"(vote={conflict['vote']})"
+            )
+            tags.append(
+                f'<a class="badge conflict" href="#{anchor}" '
+                f'onclick="var el=document.getElementById(\'{anchor}\');'
+                f'if(el)el.open=true;">{_esc(label)}</a>'
+            )
+            cards.append(
+                f'<details class="failure-transcript conflict-card" id="{anchor}">'
+                f"<summary>{_esc(result.run_id)} / {_esc(conflict['speaker'])} — "
+                f"ballot <strong>{_esc(conflict['vote'])}</strong> vs. phrase "
+                f"“{_esc(conflict['matched_phrase'])}”</summary>"
+                f"<pre class=\"quote\">{_esc(conflict['message'])}</pre>"
+                "</details>"
+            )
+    if not cards:
+        return "<p>No vote-versus-reason contradictions were detected.</p>"
+    return (
+        '<p class="conflict-tags">'
+        + " ".join(tags)
+        + "</p>\n"
+        + "\n".join(cards)
+    )
+
+
 def _failure_transcripts(results: list[EvaluationResult]) -> str:
     blocks: list[str] = []
     for result in results:
@@ -554,6 +636,24 @@ def render_html_report(
     }}
     .badge.pass {{ background: var(--pass); }}
     .badge.fail {{ background: var(--fail); }}
+    .badge.conflict {{
+      background: #9a3412;
+      text-decoration: none;
+      margin: 0 6px 6px 0;
+    }}
+    .conflict-tags {{
+      margin: 0 0 12px;
+    }}
+    pre.quote {{
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: #faf6ed;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin: 10px 0 0;
+      font-size: 0.85rem;
+    }}
     tr.mismatch {{ background: var(--mismatch); }}
     .mismatches {{
       background: var(--card);
@@ -589,6 +689,8 @@ def render_html_report(
     {_summary_table(summaries)}
     <h2>Per-Run Results</h2>
     {_run_table(results)}
+    <h2>Vote-vs-Reason Contradictions</h2>
+    {_vote_conflict_section(results)}
     <h2>Failure Transcripts</h2>
     {_failure_transcripts(results)}
     <h2>Explanation-JSON Mismatches</h2>
