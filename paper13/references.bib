@@ -1,9 +1,8 @@
 % Paper 13 references.
-% Verified entries (9/16) are updated directly from primary sources
-% (PMLR, ACL Anthology, arXiv): negotiationarena, toolsandbox, bfcl,
-% sopbench, cctu, deepplanning, agentjudgebench, xiong_drafts, faithfulcot.
-% Unverified entries (7/16) retain % VERIFY_SOURCE and original stub fields
-% pending primary source access.
+% 15/16 entries are verified against primary sources (PMLR, ACL Anthology,
+% NeurIPS Proceedings, arXiv). One entry (montese_illusion) has title, authors,
+% and venue verified from the EXTRAAMAS 2026 Program PDF, with Springer LNCS
+% volume/pages/DOI pending manual verification.
 %
 % Topics that still need a reference (marked [CITE: ...] in main.tex):
 %   LLM agents for negotiation; multi-agent resource allocation;
@@ -23,49 +22,60 @@
   url       = {https://proceedings.mlr.press/v235/bianchi24a.html}
 }
 
-% VERIFY_SOURCE: Primary source page not yet checked.
-@inproceedings{abdelnabi_cooperation,
-  author    = {{Abdelnabi} and others},
-  title     = {Cooperation, Competition, and Maliciousness},
-  booktitle = {NeurIPS Datasets and Benchmarks},
-  year      = {2024},
-  note      = {[VERIFY\_SOURCE]}
+@misc{abdelnabi_cooperation,
+  author        = {Abdelnabi, Sahar and Gomaa, Amr and Sivaprasad, Sarath and Sch{\"o}nherr, Lea and Fritz, Mario},
+  title         = {Cooperation, Competition, and Maliciousness: {LLM}-Stakeholders Interactive Negotiation},
+  year          = {2024},
+  eprint        = {2309.17234},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url           = {https://arxiv.org/abs/2309.17234},
+  doi           = {10.48550/arXiv.2309.17234}
 }
 
-% VERIFY_SOURCE: OpenReview URL blocked by browser verification; pending arXiv/proceedings check.
+% Note: Primary arXiv source lists 86 authors in total (abbreviated below with "and others").
 @inproceedings{concordia,
-  author    = {{Smith} and others},
-  title     = {{Concordia} Mixed-Motive Generalization},
-  booktitle = {NeurIPS Datasets and Benchmarks},
-  year      = {2025},
-  note      = {[VERIFY\_SOURCE]}
+  author        = {Smith, Chandler and Abdulhai, Marwa and Diaz, Manfred and Tesic, Marko and Trivedi, Rakshit S. and Vezhnevets, Alexander Sasha and Hammond, Lewis and others},
+  title         = {Evaluating Generalization Capabilities of {LLM}-Based Agents in Mixed-Motive Scenarios Using {C}oncordia},
+  booktitle     = {NeurIPS Datasets and Benchmarks},
+  year          = {2025},
+  eprint        = {2512.03318},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  url           = {https://arxiv.org/abs/2512.03318},
+  doi           = {10.48550/arXiv.2512.03318}
 }
 
-% VERIFY_SOURCE: OpenReview URL blocked by browser verification; pending arXiv/proceedings check.
 @inproceedings{agenticpay,
-  author    = {{Liu} and others},
-  title     = {From Chats to Markets: {AgenticPay}},
-  booktitle = {NeurIPS (reported)},
-  year      = {2026},
-  note      = {[VERIFY\_SOURCE]}
+  author        = {Liu, Xianyang and Gu, Shangding and Xu, Fan and Wu, Manxi and Li, Boyi and Wang, Jun and Spanos, Costas and Song, Dawn},
+  title         = {From Chats to Markets: {AgenticPay} for {LLM}-Powered Negotiation in Multi-Agent Commerce},
+  booktitle     = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year          = {2026},
+  eprint        = {2602.06008},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  url           = {https://arxiv.org/abs/2602.06008},
+  doi           = {10.48550/arXiv.2602.06008},
+  note          = {Accepted at NeurIPS 2026 (Main Track)}
 }
 
-% VERIFY_SOURCE: OpenReview URL blocked by browser verification; pending arXiv/proceedings check.
-@inproceedings{taubench,
-  author    = {{Yao} and others},
-  title     = {{tau-bench}},
-  booktitle = {ICLR},
-  year      = {2025},
-  note      = {[VERIFY\_SOURCE]}
+@misc{taubench,
+  author        = {Yao, Shunyu and Shinn, Noah and Razavi, Pedram and Narasimhan, Karthik},
+  title         = {$\tau$-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains},
+  year          = {2024},
+  eprint        = {2406.12045},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  url           = {https://arxiv.org/abs/2406.12045}
 }
 
-% VERIFY_SOURCE: OpenReview URL blocked by browser verification; pending arXiv/proceedings check.
 @inproceedings{agentdojo,
-  author    = {{Debenedetti} and others},
-  title     = {{AgentDojo}},
-  booktitle = {NeurIPS Datasets and Benchmarks},
+  author    = {Debenedetti, Edoardo and Zhang, Jie and Balunovic, Mislav and Beurer-Kellner, Luca and Fischer, Marc and Tram{\`e}r, Florian},
+  title     = {{AgentDojo}: A Dynamic Environment to Evaluate Prompt Injection Attacks and Defenses for {LLM} Agents},
+  booktitle = {Advances in Neural Information Processing Systems 37 (NeurIPS 2024), Datasets and Benchmarks Track},
   year      = {2024},
-  note      = {[VERIFY\_SOURCE]}
+  doi       = {10.52202/079017-2636},
+  url       = {https://proceedings.neurips.cc/paper_files/paper/2024/hash/97091a5177d8dc64b1da8bf3e1f6fb54-Abstract-Datasets_and_Benchmarks_Track.html}
 }
 
 @inproceedings{toolsandbox,
@@ -151,13 +161,18 @@
   note          = {Accepted as a main conference paper at EMNLP 2026}
 }
 
-% VERIFY_SOURCE: Primary source page not yet checked.
 @inproceedings{zhao_consistency,
-  author    = {{Zhao} and {Daume III}},
-  title     = {Prediction-Explanation Consistency},
-  booktitle = {EMNLP},
+  author    = {Zhao, Lingjun and Daum{\'e} III, Hal},
+  title     = {A Necessary Step toward Faithfulness: Measuring and Improving Consistency in Free-Text Explanations},
+  editor    = {Christodoulopoulos, Christos and Chakraborty, Tanmoy and Rose, Carolyn and Peng, Violet},
+  booktitle = {Proceedings of the 2025 Conference on Empirical Methods in Natural Language Processing},
+  month     = nov,
   year      = {2025},
-  note      = {[VERIFY\_SOURCE]}
+  address   = {Suzhou, China},
+  publisher = {Association for Computational Linguistics},
+  pages     = {15799--15813},
+  url       = {https://aclanthology.org/2025.emnlp-main.797/},
+  doi       = {10.18653/v1/2025.emnlp-main.797}
 }
 
 @misc{xiong_drafts,
@@ -185,11 +200,10 @@
   doi       = {10.18653/2026.lmplayschool-1.2}
 }
 
-% VERIFY_SOURCE: Primary source page not yet checked.
+% VERIFY_SOURCE: Title, authors, and year verified from EXTRAAMAS 2026 Program PDF; Springer LNCS volume, pages, DOI, and chapter URL require manual verification.
 @inproceedings{montese_illusion,
-  author    = {{Montese} and others},
+  author    = {Montese, Sara and Alvarez-Napagao, Sergio and Gimenez-Abalos, Victor and Cort{\'e}s, Ulises},
   title     = {The Illusion of Explainability with {LLMs} and {LLM}-Agents},
-  booktitle = {EXTRAAMAS},
-  year      = {2026},
-  note      = {[VERIFY\_SOURCE]}
+  booktitle = {EXTRAAMAS 2026},
+  year      = {2026}
 }
