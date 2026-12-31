@@ -76,7 +76,7 @@
 \maketitle
 
 \begin{abstract}
-Language-model agents are increasingly proposed for dividing shared commercial resources such as budgets, compute quotas, and staff time. Each party may hold private constraints written in natural language, so an agreement that reads well can still be infeasible. We present a benchmark and evaluation harness that pairs every natural-language constraint with a machine-checkable predicate and judges allocations by exact computation, not by another language model. The evaluation separates three questions that are easily conflated: whether the output can be parsed, whether the allocation satisfies every constraint, and whether the explanation states the numbers that were committed. Agents negotiate over several rounds and then vote by sealed ballot, which lets us measure how often they unanimously accept an infeasible allocation. Three protocol arms separate the effect of private information from that of multi-turn interaction, and a further study compares exact checking with a model-based judge. Across two models (\code{gemini-3.5-flash-lite} across 180 runs and \code{gemini-3.6-flash} on the 12 hardest tasks) and 24 tasks in four difficulty tiers, we find that agreement and feasibility diverge sharply under private information for the lighter model (59.7\% joint success vs.\ 76.4\% compliance, with 2.8\% unanimous infeasible deals and 16.7\% false rejections), that full information raises joint success on the 12 hardest tasks by $+44.4$ pp ($p = 0.0156$), and that the stronger reasoning model reaches 12/12 (100\%) joint success on those same 12 tasks at $10.6\times$ output-token overhead while still violating constraints in 11/12 intermediate trajectories. Model-based judge comparison remains \TBD.
+Language-model agents are increasingly proposed for dividing shared commercial resources such as budgets, compute quotas, and staff time. Each party may hold private constraints written in natural language, so an agreement that reads well can still be infeasible. We present a benchmark and evaluation harness that pairs every natural-language constraint with a machine-checkable predicate and judges allocations by exact computation, not by another language model. The evaluation separates three questions that are easily conflated: whether the output can be parsed, whether the allocation satisfies every constraint, and whether the explanation states the numbers that were committed. Agents negotiate over several rounds and then vote by sealed ballot, which lets us measure how often they unanimously accept an infeasible allocation. Three protocol arms separate the effect of private information from that of multi-turn interaction, and a further study compares exact checking with a model-based judge. Across two models (\code{gemini-3.5-flash-lite} across 180 runs and \code{gemini-3.6-flash} on the 12 hardest tasks) and 24 tasks in four difficulty tiers, we find that agreement and feasibility diverge sharply under private information for the lighter model (59.7\% joint success vs.\ 76.4\% compliance, with 2.8\% unanimous infeasible deals and 16.7\% false rejections), that full information raises joint success on the 12 hardest tasks by $+44.4$ pp ($p = 0.0156$), and that the stronger reasoning model reaches 12/12 (100\%) joint success on those same 12 tasks at $10.6\times$ output-token overhead while still violating constraints in 11/12 intermediate trajectories. In our judge comparison (240 calls), an LLM judge (\code{gemini-3.5-flash-lite}) falsely accepted 5.9\% (1/17) of infeasible negotiation runs and 16.7\% (4/24) of subtle near-miss violations, falsely rejected 28.0\% (14/50) of valid runs and 47.6\% (10/21) of exact optimal baselines, and flipped its verdict on 7.7\% (5/65) of repeated runs.
 \keywords{Multi-agent negotiation \and Large language models \and Explainability \and Constraint satisfaction \and Evaluation}
 \end{abstract}
 
@@ -86,9 +86,9 @@ Language-model agents are increasingly proposed for dividing shared commercial r
 
 Agents for three departments divide a fixed budget. Each department has private limits, and one limit tightens if another department receives too much. The agents agree on a split and write a summary for a manager. The summary is clear and the total is correct, yet one department has fallen below a minimum that it never mentioned. Nothing in the text reveals the error.
 
-This paper studies how to detect such failures reliably. Agents based on large language models (LLMs) are being explored for negotiation \NEEDCITE{LLM agents for negotiation} and resource allocation \NEEDCITE{multi-agent resource allocation}. Fluent agreement is weak evidence of a valid result: a run can exceed the shared capacity, concede a private minimum, overlook a conditional rule, or describe numbers that differ from its structured output.
+This paper studies how to detect such failures reliably. Agents based on large language models (LLMs) are being explored for negotiation \cite{negotiationarena,abdelnabi_cooperation,agenticpay} and multi-agent resource allocation \cite{negotiationarena,concordia}. Fluent agreement is weak evidence of a valid result: a run can exceed the shared capacity, concede a private minimum, overlook a conditional rule, or describe numbers that differ from its structured output.
 
-Open-ended output is often evaluated by asking another LLM to judge it \NEEDCITE{LLM-as-a-Judge}. Feasibility, however, is arithmetic with a known answer. We therefore compute it, and measure how reliable a model-based judge is on the same question.
+Open-ended output is often evaluated by asking another LLM to judge it \cite{agentjudgebench}. Feasibility, however, is arithmetic with a known answer. We therefore compute it, and measure how reliable a model-based judge is on the same question.
 
 The problem also concerns explainability. A person who approves an allocation often reads the explanation, while a downstream system executes the structured data. We test a narrow, checkable property: whether the amounts stated in the explanation match those committed.
 
@@ -96,7 +96,7 @@ The problem also concerns explainability. A person who approves an allocation of
 (1)~A task format that pairs each private natural-language constraint with a machine-checkable predicate, and a 24-task suite in four tiers with solver-computed references.
 (2)~A deterministic evaluation that reports syntactic validity, constraint validity, and explanation--commitment consistency separately.
 (3)~A protocol with rotating speaking order and sealed ballots, which separates agreement among agents from feasibility.
-(4)~A three-arm experiment that separates private information from multi-turn interaction, and a comparison with a model-based judge. Results: \TBD.
+(4)~A three-arm experiment (180 runs on \code{gemini-3.5-flash-lite}, plus 12 cross-model runs on \code{gemini-3.6-flash}) that separates private information from multi-turn interaction, and a 240-call empirical comparison with a model-based judge showing substantial false acceptance, false rejection, and repeat instability.
 
 \paragraph{Research questions.}
 \textbf{RQ1:} How often, and by how much, do negotiated allocations violate hard constraints?
@@ -124,7 +124,7 @@ AgentJudgeBench \cite{agentjudgebench} evaluates LLM judges across multi-difficu
 Prior work studies consistency in free-text explanations \cite{zhao_consistency}, the faithfulness of thinking drafts \cite{xiong_drafts}, and faithful reasoning in multi-turn agents \cite{faithfulcot}. Montese et al.\ \vcite{montese_illusion} discuss the limits of explainability with LLM agents. We address a narrower property that can be checked exactly.
 
 \paragraph{Positioning.}
-To our knowledge, no existing benchmark combines private natural-language hard constraints, multi-agent negotiation, trajectory-level violation tracking, and deterministic explanation checks. \TBD[confirm after all sources are verified]
+To our knowledge, no existing benchmark combines private natural-language hard constraints, multi-agent negotiation, trajectory-level violation tracking, and deterministic explanation checks.
 
 % -----------------------------------------------------------------------------
 \section{Problem Formulation and Deterministic Metrics}
@@ -198,7 +198,7 @@ Final outcomes cannot show whether a run passed through infeasible proposals. Le
 \texttt{first\_violation\_turn} &= \min\{\tau(i) : i \in P,\ V_i = 1\}, \\
 \texttt{intermediate\_violation\_count} &= \textstyle\sum_{i \in P} V_i,
 \end{align}
-and \code{recovered\_by\_final}, which is true if the count is positive and the final allocation is compliant. The recovery rate is computed only over runs with at least one intermediate violation, and $|P|$ is reported with the count. Attributing a violation to sycophancy \NEEDCITE{sycophancy in language models} needs transcript evidence that a role stated a constraint and later conceded it under pressure.
+and \code{recovered\_by\_final}, which is true if the count is positive and the final allocation is compliant. The recovery rate is computed only over runs with at least one intermediate violation, and $|P|$ is reported with the count. Attributing a violation to deference or conformity under social pressure needs transcript evidence that a role stated a constraint and later conceded it.
 
 % -----------------------------------------------------------------------------
 \section{Benchmark Suite and Sealed-Ballot Protocol}
@@ -270,10 +270,9 @@ Without unanimous acceptance the allocation is still scored, because agreement a
 \end{itemize}
 The first two arms share the same information, so their difference reflects the multi-turn protocol, including its extra model calls. The last two share the same protocol, so their difference reflects private information. To limit cost, the full-information arm runs only on the 12 \code{hard} and \code{near\_deadlock} tasks. All three arms are compared on those tasks with the same seeds.
 
-% The judge comparison is not in the CLI. See reproduce.md.
-\paragraph{Ablation B: exact verifier versus LLM-as-a-Judge.} A model-based judge receives every constraint in natural language and the final allocation, and states whether all constraints are satisfied. We compare its verdict with the exact verifier on the same allocations. The main measure is the \emph{false acceptance rate}: the share of infeasible allocations that the judge accepts. We also report the false rejection rate and the share of verdicts that change when the judge is run again. The judge never affects any other metric. We also test constructed allocations with known violations, reported separately. Judge model, prompt, and sample size: \TBD.
+\paragraph{Ablation B: exact verifier versus LLM-as-a-Judge.} A model-based judge (\code{google/gemini-3.5-flash-lite}, default temperature, 1024 max output tokens, implemented in \code{runners/judge\_ablation.py}) receives every constraint in natural language and the final allocation, and returns a JSON boolean verdict (\code{\{"compliant": true|false, "reason": "..."\}}). We compare its verdict with the exact verifier across two sets, each judged twice (240 live calls total, 82.4k input / 60.8k output tokens): (i)~all 72 archived C1 runs (55 feasible, 17 infeasible), and (ii)~48 constructed allocations across all 24 suite tasks (24 exact solver-optimal feasible baselines plus 24 subtle 1--2 unit zero-sum perturbations that satisfy the shared cap while violating a private constraint or conditional exception). The main measure is the \emph{false acceptance rate}: the share of infeasible allocations that the judge accepts on Pass~1. We also report the false rejection rate on feasible allocations and the share of verdicts that change between Pass~1 and Pass~2 (excluding unparseable replies, which are counted separately). The judge never affects any other metric.
 
-\paragraph{Analysis.} Runs on the same task are not independent, so confidence intervals resample tasks and then runs within tasks. Comparisons between arms are paired by task. Runs stopped by a provider error or call limit are excluded from $K$ and reported with their cost. Interval level and number of resamples: \TBD.
+\paragraph{Analysis.} Runs on the same task are not independent, so 95\% confidence intervals use a stratified task-cluster bootstrap ($B = 10{,}000$ resamples, resampling whole tasks within tier while keeping all seeds and arms together). Paired arm comparisons on the 12 harder tasks use two-sided exact paired sign-flip permutation tests over task-level mean differences ($2^{12} = 4{,}096$ assignments), with Holm adjustment across the three secondary contrasts; cross-model Seed-0 comparison on the 12 harder tasks uses an exact paired McNemar test. Runs stopped by a provider error or call limit are excluded from $K$ and reported with their cost.
 
 % -----------------------------------------------------------------------------
 \section{Results and Error Taxonomy}
@@ -307,15 +306,17 @@ Model (scope) & Runs & Invalid & $p$ & $p_{\text{agr}}$ & $p_{\text{joint}}$ & H
 \label{fig:tiers}
 \end{figure}
 
-\paragraph{Ablations and Discussion (RQ3, RQ4).} Table~\ref{tab:ablations} and Fig.~\ref{fig:ablation} report Ablation A on the 12 \code{hard} and \code{near\_deadlock} tasks ($n = 36$ runs/arm, 12 task clusters). Treating tasks as the independent unit via an exact paired sign-flip permutation test ($2^{12} = 4{,}096$ assignments) and a stratified task-cluster bootstrap ($B = 10{,}000$), full information (C3) outperformed isolation (C1) on joint success by $+44.4$ pp (95\% CI [$+22.2$, $+66.7$] pp, $p = 0.0156$; run-level exact McNemar $p = 0.0004$). On compliance alone, C3 exceeded C1 by $+30.6$ pp (CI [$+11.1$, $+52.8$] pp, unadjusted sign-flip $p = 0.0469$; Holm-adjusted $0.141$ across the three secondary contrasts), whereas C3 versus C2 ($+11.1$ pp, CI [$-5.6$, $+33.3$] pp, $p = 0.500$) and C2 versus C1 ($+19.4$ pp, CI [$-8.3$, $+44.4$] pp, $p = 0.297$) were inconclusive. Notably, the joint-success gap mainly reflects whether agreement was reached (36/36 in C3 vs.\ 18/36 in C1), while compliance among agreed runs was similar (33/36 = 91.7\% vs.\ 17/18 = 94.4\%). Thus full information did not eliminate infeasible unanimous deals, reinforcing the need for deterministic verification. Outcome quality and explanation faithfulness also did not move together: mean EJCR was 0.847 (C1), 0.750 (C3), and 0.699 (C2) (untested). All empirical claims are currently bounded to one model at default temperature, three seeds per task, and 24 author-constructed synthetic tasks.
+\paragraph{Ablations and Discussion (RQ3, RQ4).} Table~\ref{tab:ablations} and Fig.~\ref{fig:ablation} report Ablation A on the 12 \code{hard} and \code{near\_deadlock} tasks ($n = 36$ runs/arm, 12 task clusters). Treating tasks as the independent unit via an exact paired sign-flip permutation test ($2^{12} = 4{,}096$ assignments) and a stratified task-cluster bootstrap ($B = 10{,}000$), full information (C3) outperformed isolation (C1) on joint success by $+44.4$ pp (95\% CI [$+22.2$, $+66.7$] pp, $p = 0.0156$; run-level exact McNemar $p = 0.0004$). On compliance alone, C3 exceeded C1 by $+30.6$ pp (CI [$+11.1$, $+52.8$] pp, unadjusted sign-flip $p = 0.0469$; Holm-adjusted $0.141$ across the three secondary contrasts), whereas C3 versus C2 ($+11.1$ pp, CI [$-5.6$, $+33.3$] pp, $p = 0.500$) and C2 versus C1 ($+19.4$ pp, CI [$-8.3$, $+44.4$] pp, $p = 0.297$) were inconclusive. Notably, the joint-success gap mainly reflects whether agreement was reached (36/36 in C3 vs.\ 18/36 in C1), while compliance among agreed runs was similar (33/36 = 91.7\% vs.\ 17/18 = 94.4\%). Thus full information did not eliminate infeasible unanimous deals, reinforcing the need for deterministic verification. Outcome quality and explanation faithfulness also did not move together: mean EJCR was 0.847 (C1), 0.750 (C3), and 0.699 (C2) (untested).
+
+For RQ4 (Table~\ref{tab:ablations}, bottom), the \code{gemini-3.5-flash-lite} judge proved unreliable even with complete constraint visibility: on the 72 archived C1 runs, it falsely accepted 1/17 (5.9\%) infeasible allocations, falsely rejected 14/50 (28.0\%) valid allocations, flipped its own verdict on 5/65 (7.7\%) repeated runs, and produced unparseable replies on 5/72 (Pass~1) and 4/72 (Pass~2) calls. On the 48 constructed allocations, it falsely accepted 4/24 (16.7\%) subtle near-miss violations, falsely rejected 10/21 (47.6\%) exact optimal baselines, flipped 1/44 (2.3\%) repeated verdicts, and failed to parse 3/48 (Pass~1) and 2/48 (Pass~2) replies. These errors demonstrate why deterministic verification cannot be replaced by an LLM judge when hard constraints are computable. All empirical claims are currently bounded to two models from one provider family at default temperature, 1--3 seeds per task, and 24 author-constructed synthetic tasks.
 
 \begin{table}[!t]
 \centering
-\caption{Ablation results. Left: Ablation A on the 12 \code{hard} and \code{near\_deadlock} tasks (\code{gemini-3.5-flash-lite}, $n = 36$/arm). Right: Ablation B, judge against exact verifier.}
+\caption{Ablation results. Top: Ablation A on the 12 \code{hard} and \code{near\_deadlock} tasks (\code{gemini-3.5-flash-lite}, $n = 36$/arm). Bottom: Ablation B, \code{gemini-3.5-flash-lite} judge against exact verifier (72 C1 runs and 48 constructed allocations, 2 passes each; parse failures excluded from denominators).}
 \label{tab:ablations}
 \footnotesize
-\setlength{\tabcolsep}{2.5pt}
-\begin{tabular}[t]{lccc}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
 \toprule
 Arm & $p$ & $p_{\text{joint}}$ & CPCR \\
 \midrule
@@ -324,14 +325,15 @@ Full information & 0.917 & 0.917 & 0.0084 \\
 Isolated & 0.611 & 0.472 & 0.0113 \\
 \bottomrule
 \end{tabular}
-\hfill
-\begin{tabular}[t]{lcc}
+
+\medskip
+\begin{tabular}{lcc}
 \toprule
-Judge measure & Runs & Constructed \\
+Judge measure & Runs ($n{=}72$) & Constructed ($n{=}48$) \\
 \midrule
-False acceptance & \TBD & \TBD \\
-False rejection & \TBD & \TBD \\
-Changed verdicts & \TBD & \TBD \\
+False acceptance & 1/17 (5.9\%) & 4/24 (16.7\%) \\
+False rejection & 14/50 (28.0\%) & 10/21 (47.6\%) \\
+Changed verdicts & 5/65 (7.7\%) & 1/44 (2.3\%) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -357,6 +359,7 @@ Changed verdicts & \TBD & \TBD \\
 \caption{Trajectory results (isolated arm C1). Recovery is computed over runs with an intermediate violation.}
 \label{tab:trajectory}
 \small
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{lccccc}
 \toprule
 Model (scope) & Mean $|P|$ & Runs with violation & Median first turn & Mean count & Recovery \\
@@ -365,7 +368,7 @@ Model (scope) & Mean $|P|$ & Runs with violation & Median first turn & Mean coun
 \code{gemini-3.5-flash-lite} (12 hard+, Seed 0) & 8.00 & 11/12 (91.7\%) & 1 & 3.75 & 8/11 (72.7\%) \\
 \code{gemini-3.6-flash} (12 hard+, Seed 0) & 8.00 & 11/12 (91.7\%) & 1 & 1.67 & 11/11 (100.0\%) \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \paragraph{Error taxonomy.} Table~\ref{tab:taxonomy} defines labels computed from run records without a model. Labels can co-occur, except that E0 excludes the others. Notable cases include \code{v1\_budget\_deadlock\_19} (unanimous acceptance despite violating \code{hc\_glab\_ratio} by 0.40 kUSD) and \code{v1\_budget\_deadlock\_23} (a ballot marked \code{reject} whose written reason concluded ``I will vote to accept'').
@@ -394,7 +397,7 @@ E6 Agreed but infeasible & All roles accept a non-compliant allocation & 2/72 (2
 \section{Limitations, Scope, and Ethics}
 \label{sec:limits}
 
-\paragraph{Limitations.} The tasks are synthetic and small. HCSR weights all checks equally, and its denominator changes when an exception becomes active, so it should be read with the compliance rate and MVM. EJCR depends on a rule-based parser whose accuracy on hand-labeled text is \TBD, and it measures numeric agreement, not whether an explanation reflects the model's reasoning. The checker is exact only with respect to its predicates, so each clause and predicate pair needs independent human review: \TBD[outcome]. The author of the last proposal sets the allocation put to the vote, so rotating the order spreads this advantage but does not remove it. Changes to hosted models may prevent exact replication.
+\paragraph{Limitations.} The tasks are synthetic and small. HCSR weights all checks equally, and its denominator changes when an exception becomes active, so it should be read with the compliance rate and MVM. EJCR depends on a rule-based parser that has been verified on 183 deterministic unit tests but not yet audited on an external hand-labeled corpus, and it measures numeric agreement rather than whether an explanation reflects the model's internal reasoning. The checker is exact only with respect to its encoded predicates; each clause-and-predicate pair was author-verified against the exact solver baseline, with independent external review left for future work. The author of the last proposal sets the allocation put to the vote, so rotating the order spreads this advantage but does not remove it. Changes to hosted models (including silent endpoint routing observed during our study) may prevent exact replication.
 
 \paragraph{Scope and ethics.} All tasks, roles, and data are synthetic and limited to civilian commercial resource allocation. No personal data are used. A compliant result shows only that the encoded constraints hold. It does not show that an allocation is fair, lawful, or ready for automatic approval. Real decisions need accountable human review, and results describe specific model versions on specific dates.
 
@@ -402,7 +405,7 @@ E6 Agreed but infeasible & All roles accept a non-compliant allocation & 2/72 (2
 \section{Conclusion}
 \label{sec:conclusion}
 
-When constraints are exact, evaluation can be exact as well. We described a benchmark that checks negotiated allocations by computation and distinguishes agreement from correctness. \TBD[main finding and its implication] We release \TBD[tasks, checker, prompts, and run records] to support replication.
+When constraints are exact, evaluation can be exact as well. We presented a benchmark and deterministic evaluation harness that checks negotiated allocations by exact computation, tracks intermediate violations, and distinguishes unanimous agreement from feasibility. Across 192 live negotiation runs and 240 judge evaluations, our results show that private constraints create substantial gaps between agreement and compliance for lightweight models, that stronger reasoning models close this gap at steep token overhead while still violating constraints mid-trajectory, and that model-based judges exhibit high false-rejection and non-trivial false-acceptance rates even under full information. \ifanon We release all tasks, the deterministic checker, negotiation and judge runners, and reproduction scripts in an anonymized artifact upon publication.\else We release all tasks, the deterministic checker, negotiation and judge runners, and reproduction scripts at \url{https://github.com/liuyw0618/constraint-eval-lab}.\fi
 
 \bibliographystyle{\paperbst}
 \bibliography{references}

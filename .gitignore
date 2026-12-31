@@ -21,3 +21,14 @@ local_zh/
 Thumbs.db
 .vscode/
 .idea/
+
+# LaTeX build artifacts
+paper13/*.aux
+paper13/*.bbl
+paper13/*.blg
+paper13/*.log
+paper13/*.out
+paper13/*.toc
+paper13/*.fls
+paper13/*.fdb_latexmk
+paper13/*.synctex.gz
