@@ -178,17 +178,20 @@ def default_http_transport(
     headers: dict[str, str],
     payload: dict[str, Any],
     *,
-    max_retries: int = 3,
+    max_retries: int = 5,
     base_delay_seconds: float = 2.0,
     timeout_seconds: float = DEFAULT_HTTP_TIMEOUT_SECONDS,
 ) -> dict[str, Any]:
     """POST JSON with exponential backoff on 429/5xx, 529, timeouts, and disconnects."""
     global _timeout_or_disconnect_retried
     _timeout_or_disconnect_retried = False
+    request_headers = dict(headers)
+    if not any(k.lower() == "connection" for k in request_headers):
+        request_headers["Connection"] = "close"
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
-        headers=headers,
+        headers=request_headers,
         method="POST",
     )
     body = ""
@@ -215,6 +218,7 @@ def default_http_transport(
             socket.timeout,
             ConnectionError,
             IncompleteRead,
+            ssl.SSLEOFError,
         ) as exc:
             if attempt < max_retries:
                 _timeout_or_disconnect_retried = True

@@ -76,7 +76,7 @@
 \maketitle
 
 \begin{abstract}
-Language-model agents are increasingly proposed for dividing shared commercial resources such as budgets, compute quotas, and staff time. Each party may hold private constraints written in natural language, so an agreement that reads well can still be infeasible. We present a benchmark and evaluation harness that pairs every natural-language constraint with a machine-checkable predicate and judges allocations by exact computation, not by another language model. The evaluation separates three questions that are easily conflated: whether the output can be parsed, whether the allocation satisfies every constraint, and whether the explanation states the numbers that were committed. Agents negotiate over several rounds and then vote by sealed ballot, which lets us measure how often they unanimously accept an infeasible allocation. Three protocol arms separate the effect of private information from that of multi-turn interaction, and a further study compares exact checking with a model-based judge. Across \TBD[number of models] models and 24 tasks in four difficulty tiers, we find \TBD[main compliance and agreement result] and \TBD[main judge-comparison result].
+Language-model agents are increasingly proposed for dividing shared commercial resources such as budgets, compute quotas, and staff time. Each party may hold private constraints written in natural language, so an agreement that reads well can still be infeasible. We present a benchmark and evaluation harness that pairs every natural-language constraint with a machine-checkable predicate and judges allocations by exact computation, not by another language model. The evaluation separates three questions that are easily conflated: whether the output can be parsed, whether the allocation satisfies every constraint, and whether the explanation states the numbers that were committed. Agents negotiate over several rounds and then vote by sealed ballot, which lets us measure how often they unanimously accept an infeasible allocation. Three protocol arms separate the effect of private information from that of multi-turn interaction, and a further study compares exact checking with a model-based judge. Across two models (\code{gemini-3.5-flash-lite} across 180 runs and \code{gemini-3.6-flash} on the 12 hardest tasks) and 24 tasks in four difficulty tiers, we find that agreement and feasibility diverge sharply under private information for the lighter model (59.7\% joint success vs.\ 76.4\% compliance, with 2.8\% unanimous infeasible deals and 16.7\% false rejections), that full information raises joint success on the 12 hardest tasks by $+44.4$ pp ($p = 0.0156$), and that the stronger reasoning model reaches 12/12 (100\%) joint success on those same 12 tasks at $10.6\times$ output-token overhead while still violating constraints in 11/12 intermediate trajectories. Model-based judge comparison remains \TBD.
 \keywords{Multi-agent negotiation \and Large language models \and Explainability \and Constraint satisfaction \and Evaluation}
 \end{abstract}
 
@@ -260,7 +260,7 @@ Without unanimous acceptance the allocation is still scored, because agreement a
 \section{Experimental Setup and Ablations}
 \label{sec:setup}
 
-\paragraph{Models and settings.} We evaluate \code{google/gemini-3.5-flash-lite} (accessed Dec 29--30, 2026) with $T = 3$ rounds and $K = 3$ seeds (\code{0, 1, 2}) per task, covering every rotation of the speaking order equally (180 completed runs, 1,368 live API calls). Additional model families remain \TBD. All models get the same output limit (8192 tokens) and use their provider's default temperature, since several current models do not let users change it. The seed sets only the speaking order and is not sent to providers. Every reply is archived, and scores can be recomputed offline. Costs are estimated from archived tokens at \$0.25/M input and \$1.50/M output (third-party tracker rates; official billing verification pending).
+\paragraph{Models and settings.} We evaluate \code{google/gemini-3.5-flash-lite} (accessed Dec 29--30, 2026) with $T = 3$ rounds and $K = 3$ seeds (\code{0, 1, 2}) per task, covering every rotation of the speaking order equally (180 completed runs, 1,368 live API calls). To test scaling across model tiers, we also evaluate \code{google/gemini-3.6-flash} (invoked via the \code{gemini-3.5-flash} endpoint, which returned \code{response\_model=gemini-3.6-flash} on every turn; accessed Dec 30--31, 2026) on the 12 \code{hard} and \code{near\_deadlock} tasks under C1 at Seed~0 (12 completed runs, 144 calls; one task required a single retry after a transient TLS disconnect). All models get the same output limit (8192 tokens) and use their provider's default temperature, since several current models do not let users change it. The seed sets only the speaking order and is not sent to providers. Every reply is archived, and scores can be recomputed offline. Flash-Lite costs are estimated from archived tokens at \$0.25/M input and \$1.50/M output (third-party tracker rates; official billing verification pending); \code{gemini-3.6-flash} token counts are reported directly without unverified unit-price assumptions.
 
 \paragraph{Ablation A: information and interaction.} We compare three arms:
 \begin{itemize}
@@ -281,20 +281,21 @@ The first two arms share the same information, so their difference reflects the 
 % Populated from verified archived live runs of google/gemini-3.5-flash-lite
 % (Seeds 0, 1, 2; 180 runs, 1,368 calls). Additional models remain [TBD].
 
-\paragraph{Outcomes (RQ1, RQ2).} Table~\ref{tab:main} and Fig.~\ref{fig:tiers} report the isolated arm (C1) on the full 24-task suite ($n = 72$ runs). Across all three arms we collected $72\text{ (C1)} + 72\text{ (C2)} + 36\text{ (C3)} = 180$ completed runs (1,368 live API calls) on \code{google/gemini-3.5-flash-lite}. In C1, 55 of 72 runs (76.4\%, stratified task-cluster 95\% CI [66.7\%, 86.1\%]) satisfied all constraints, 45 (62.5\%, CI [51.4\%, 73.6\%]) reached unanimous agreement, and 43 (59.7\%, CI [48.6\%, 70.8\%]) did both. Agreement and compliance did not coincide: 12 runs (16.7\%) were compliant without agreement (scored on the last complete proposal), and 2 (2.8\%) agreed unanimously on infeasible terms (Fig.~\ref{fig:matrix}). Observed compliance fell monotonically across the designed tiers (100.0\%, 83.3\%, 72.2\%, 50.0\%), while joint success was not monotone (Medium 55.6\%, Hard 61.1\%).
+\paragraph{Outcomes (RQ1, RQ2).} Table~\ref{tab:main} and Fig.~\ref{fig:tiers} report the isolated arm (C1). Across all three arms we collected $72\text{ (C1)} + 72\text{ (C2)} + 36\text{ (C3)} = 180$ completed runs (1,368 live API calls) on \code{google/gemini-3.5-flash-lite}, plus 12 completed C1 runs (144 calls) on \code{google/gemini-3.6-flash} across the 12 \code{hard} and \code{near\_deadlock} tasks (Seed~0). On the full 24-task C1 suite ($n = 72$), \code{gemini-3.5-flash-lite} satisfied all constraints in 55 of 72 runs (76.4\%, stratified task-cluster 95\% CI [66.7\%, 86.1\%]), reached unanimous agreement in 45 (62.5\%, CI [51.4\%, 73.6\%]), and did both in 43 (59.7\%, CI [48.6\%, 70.8\%]). Agreement and compliance did not coincide: 12 runs (16.7\%) were compliant without agreement (scored on the last complete proposal), and 2 (2.8\%) agreed unanimously on infeasible terms (Fig.~\ref{fig:matrix}). Observed compliance fell monotonically across the designed tiers (100.0\%, 83.3\%, 72.2\%, 50.0\%), while joint success was not monotone (Medium 55.6\%, Hard 61.1\%). On the 12 \code{hard} and \code{near\_deadlock} tasks at Seed~0, \code{gemini-3.6-flash} reached 12/12 (100.0\%) compliance, agreement, and joint success with zero silent infeasible deals and zero false rejections, outperforming \code{gemini-3.5-flash-lite} on the exact same 12 Seed-0 runs (9/12 = 75.0\% compliance, 6/12 = 50.0\% agreement, 5/12 = 41.7\% joint success; $+58.3$ pp joint gain, 7--0 discordant pairs, exact paired McNemar $p = 0.0156$). This gain came at heavy reasoning overhead: \code{gemini-3.6-flash} used 199,508 output tokens across those 12 runs (16,626/run), $10.6\times$ the output-token count of \code{gemini-3.5-flash-lite} on the exact same 12 Seed-0 runs (18,875 tokens, 1,573/run). Its two zero-EJCR runs (\code{v1\_staff\_hard\_15}, \code{v1\_gpu\_deadlock\_20}) both had zero parser coverage (shorthand numeric splits without role labels) and zero numeric mismatches.
 
 \begin{table}[!t]
 \centering
-\caption{Main results, isolated multi-turn arm. HCSR, MVM, EJCR, and coverage are averages over syntactically valid runs ($n = 72$; HCSR = 0.978 averages per-run check pass rates across all 72 runs, distinct from 43/45 = 0.956 compliant-among-agreed). Cost uses archived tokens at \$0.25/M input and \$1.50/M output (verification pending). Stability $\bar{\sigma}$ is mean per-role allocation standard deviation in task resource units.}
+\caption{Main results, isolated multi-turn arm (C1). HCSR, MVM, EJCR, and coverage are averages over syntactically valid runs. For \code{gemini-3.5-flash-lite} ($n = 72$, all 24 tasks $\times$ 3 seeds), HCSR = 0.978 averages per-run check pass rates across all 72 runs (distinct from 43/45 = 0.956 compliant-among-agreed), cost uses archived tokens at \$0.25/M input and \$1.50/M output (verification pending), and $\bar{\sigma}$ is mean per-role allocation std.\ in task resource units. For \code{gemini-3.6-flash} ($n = 12$, 12 \code{hard}+\code{near\_deadlock} tasks at Seed~0), $\bar{\sigma}$ is n/a (single seed) and CPCR is left blank pending verified unit pricing (232.5k in / 199.5k out tokens).}
 \label{tab:main}
 \setlength{\tabcolsep}{3pt}
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{lccccccccccc}
 \toprule
-Model & Runs & Invalid & $p$ & $p_{\text{agr}}$ & $p_{\text{joint}}$ & HCSR & $\text{MVM}_{\text{norm}}$ & EJCR & Coverage & $\bar{\sigma}$ & CPCR (USD) \\
+Model (scope) & Runs & Invalid & $p$ & $p_{\text{agr}}$ & $p_{\text{joint}}$ & HCSR & $\text{MVM}_{\text{norm}}$ & EJCR & Coverage & $\bar{\sigma}$ & CPCR (USD) \\
 \midrule
-\code{gemini-3.5-flash-lite} & 72 & 0 & 0.764 & 0.625 & 0.597 & 0.978 & 0.0086 & 0.794 & 0.630 & 2.00 & 0.0087 \\
-\TBD[second model] & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD & \TBD \\
+\code{gemini-3.5-flash-lite} (24 tasks, 3 seeds) & 72 & 0 & 0.764 & 0.625 & 0.597 & 0.978 & 0.0086 & 0.794 & 0.630 & 2.00 & 0.0087 \\
+\code{gemini-3.5-flash-lite} (12 hard+, Seed 0) & 12 & 0 & 0.750 & 0.500 & 0.417 & 0.981 & 0.0058 & 0.806 & 0.611 & n/a & 0.0089 \\
+\code{gemini-3.6-flash} (12 hard+, Seed 0) & 12 & 0 & 1.000 & 1.000 & 1.000 & 1.000 & 0.0000 & 0.833 & 0.778 & n/a & -- \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -349,18 +350,20 @@ Changed verdicts & \TBD & \TBD \\
 \label{fig:matrix}
 \end{figure}
 
-\paragraph{Trajectories.} Table~\ref{tab:trajectory} reports violations before the final commitment. Intermediate violations occurred in 47 of 72 runs (65.3\%), starting at a median turn of 1, with 30 (63.8\%) recovering by the final proposal.
+\paragraph{Trajectories.} Table~\ref{tab:trajectory} reports violations before the final commitment. For \code{gemini-3.5-flash-lite} ($n = 72$), intermediate violations occurred in 47 runs (65.3\%), starting at a median turn of 1, with 30 (63.8\%) recovering by the final proposal. Notably, even \code{gemini-3.6-flash} violated constraints in 11 of 12 intermediate trajectories (91.7\%, mean 1.67 violations/run vs.\ 3.75 for Flash-Lite on the same 12 Seed-0 tasks), but recovered in all 11 (100.0\% vs.\ 8/11 = 72.7\%).
 
 \begin{table}[!t]
 \centering
-\caption{Trajectory results (isolated arm, $n = 72$). Recovery is computed over runs with an intermediate violation.}
+\caption{Trajectory results (isolated arm C1). Recovery is computed over runs with an intermediate violation.}
 \label{tab:trajectory}
 \small
 \begin{tabular}{lccccc}
 \toprule
-Model & Mean $|P|$ & Runs with violation & Median first turn & Mean count & Recovery \\
+Model (scope) & Mean $|P|$ & Runs with violation & Median first turn & Mean count & Recovery \\
 \midrule
-\code{gemini-3.5-flash-lite} & 8.00 & 47/72 (65.3\%) & 1 & 2.57 & 30/47 (63.8\%) \\
+\code{gemini-3.5-flash-lite} (24 tasks, 3 seeds) & 8.00 & 47/72 (65.3\%) & 1 & 2.57 & 30/47 (63.8\%) \\
+\code{gemini-3.5-flash-lite} (12 hard+, Seed 0) & 8.00 & 11/12 (91.7\%) & 1 & 3.75 & 8/11 (72.7\%) \\
+\code{gemini-3.6-flash} (12 hard+, Seed 0) & 8.00 & 11/12 (91.7\%) & 1 & 1.67 & 11/11 (100.0\%) \\
 \bottomrule
 \end{tabular}
 \end{table}
